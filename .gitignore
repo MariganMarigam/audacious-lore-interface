@@ -1,0 +1,20 @@
+# Local research, agent state and raw references
+.research-cache/
+.opencode/
+output/
+task/
+
+# Build output
+build/
+builddir/
+*.o
+*.so
+*.deb
+*.wsz
+*.zip
+
+# Editor and OS noise
+*.swp
+*.kate-swp
+*~
+.DS_Store

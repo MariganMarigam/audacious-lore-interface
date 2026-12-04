@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DEV="${DEV_PREFIX:-.research-cache/debs/x}"
+INCLUDES=()
+if [[ -d "$DEV/usr/include" ]]; then
+  INCLUDES=(-I"$DEV/usr/include" -I"$DEV/usr/include/x86_64-linux-gnu")
+fi
+
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -fPIC -shared \
+  -D'EXPORT=__attribute__((visibility("default")))' -DHAVE_GETTEXT \
+  "${INCLUDES[@]}" \
+  $(pkg-config --cflags Qt6Widgets) \
+  src/loreui.cc -o build/loreui.so \
+  $(pkg-config --libs Qt6Widgets) \
+  -L/usr/lib/x86_64-linux-gnu -l:libaudcore.so.5 -l:libaudqt.so.3
+echo "built build/loreui.so"

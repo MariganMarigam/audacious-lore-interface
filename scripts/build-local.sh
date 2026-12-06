@@ -19,7 +19,7 @@ SOURCES=(
 )
 
 mkdir -p build
-g++ -std=c++17 -O2 -Wall -Wextra -fPIC -shared -s \
+g++ -std=c++17 -Os -fvisibility=hidden -fvisibility-inlines-hidden -Wall -Wextra -fPIC -shared -s \
   -D'EXPORT=__attribute__((visibility("default")))' -DHAVE_GETTEXT \
   "${INCLUDES[@]}" \
   $(pkg-config --cflags Qt6Widgets) \

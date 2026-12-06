@@ -124,7 +124,7 @@ QVariant PlaylistTableModel::data(const QModelIndex & index, int role) const
         case ColIndex:
             return row + 1;
         case ColTitle:
-            return e.title;
+            return e.rawTitle;
         case ColArtist:
             return e.artist;
         case ColAlbum:
@@ -152,7 +152,7 @@ QVariant PlaylistTableModel::data(const QModelIndex & index, int role) const
         return QVariant();
     case Qt::ToolTipRole:
         if (col == ColTitle)
-            return e.title + QStringLiteral(" \u2014 ") + e.artist +
+            return e.rawTitle + QStringLiteral(" \u2014 ") + e.artist +
                    QStringLiteral(" \u2014 ") + e.album;
         return QVariant();
     default:

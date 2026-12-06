@@ -19,8 +19,8 @@ fi
 nm -D --undefined-only build/loreui.so | c++filt > build/imports.txt
 
 required_imports=(
-    "audqt::art_request_current"
     "audqt::art_request"
+    "audqt::art_scale"
     "aud_visualizer_add"
     "aud_visualizer_remove"
     "aud_set_bool"
@@ -50,7 +50,7 @@ if grep -q 'not found' build/ldd.txt; then
     exit 1
 fi
 
-grep -q 'art_request_current' src/main_window.cc
+grep -q 'art_scale' src/main_window.cc
 grep -q 'PositionAtCenter' src/watch_log.cc
 grep -q 'render_mono_pcm' src/station_widgets.cc
 if grep -q 'rotate(-35' src/station_widgets.cc; then

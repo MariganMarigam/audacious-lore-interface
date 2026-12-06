@@ -1235,10 +1235,16 @@ void MainWindow::refreshAlbumArt()
     QString filename;
     if (aud_drct_get_ready() || aud_drct_get_playing())
     {
-        const Playlist pl = Playlist::playing_playlist();
-        if (pl.exists() && pl.get_position() >= 0)
-            filename = QString::fromUtf8(
-                (const char *) pl.entry_filename(pl.get_position()));
+        const String current = aud_drct_get_filename();
+        if (current)
+            filename = QString::fromUtf8((const char *) current);
+        if (filename.isEmpty())
+        {
+            const Playlist pl = Playlist::playing_playlist();
+            if (pl.exists() && pl.get_position() >= 0)
+                filename = QString::fromUtf8(
+                    (const char *) pl.entry_filename(pl.get_position()));
+        }
     }
     if (filename.isEmpty())
     {
@@ -1259,9 +1265,21 @@ void MainWindow::refreshAlbumArt()
     if (!filename.isEmpty())
     {
         const QByteArray fn = filename.toUtf8();
-        art = audqt::art_request(fn.constData(), side, side);
-        if (art.isNull())
-            art = audqt::art_request_current(side, side);
+        bool queued = false;
+        const QImage img = audqt::art_request(fn.constData(), &queued);
+        if (img.isNull())
+        {
+            // Art not cached yet: do NOT store the QIcon placeholder that
+            // art_request(fn, w, h) would return. Keep m_albumArt null so the
+            // "art ready" / "playback ready" hooks retry later.
+            m_albumArt = QPixmap();
+            if (m_porthole)
+                m_porthole->setAlbumArt(QPixmap());
+            if (m_station)
+                m_station->setBackdrop(QPixmap());
+            return;
+        }
+        art = audqt::art_scale(img, side, side, true);
     }
 
     m_albumArt = art;

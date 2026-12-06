@@ -185,6 +185,61 @@ void PortholeWidget::paintEvent(QPaintEvent *)
                              center.y() - scaled.height() / 2.0), scaled);
         p.restore();
     }
+    else
+    {
+        // "noname album" placeholder: dark disc with grooves, a centered
+        // music-note glyph, and a small caption. Drawn before the waveform
+        // ring so the ring stays on top.
+        const qreal discR = radius * 0.64;
+
+        QRadialGradient disc(center, discR);
+        disc.setColorAt(0.0, QColor(QStringLiteral("#101A20")));
+        disc.setColorAt(0.58, QColor(QStringLiteral("#0A1116")));
+        disc.setColorAt(1.0, QColor(QStringLiteral("#06090C")));
+        p.setPen(Qt::NoPen);
+        p.setBrush(disc);
+        p.drawEllipse(center, discR, discR);
+
+        QColor groove = m_theme.seam;
+        groove.setAlpha(70);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(groove, 1));
+        for (int i = 1; i <= 3; ++i)
+        {
+            const qreal gr = discR * (0.38 + 0.18 * i);
+            p.drawEllipse(center, gr, gr);
+        }
+
+        QColor discRim = m_theme.seam;
+        discRim.setAlpha(120);
+        p.setPen(QPen(discRim, 1));
+        p.drawEllipse(center, discR, discR);
+
+        QColor glyph = m_theme.muted;
+        glyph.setAlpha(200);
+        const qreal s = discR;
+        p.save();
+        p.translate(center);
+        p.setPen(QPen(glyph, qMax(1.5, s * 0.055), Qt::SolidLine,
+                      Qt::RoundCap));
+        p.drawLine(QPointF(s * 0.16, -s * 0.30), QPointF(s * 0.16, s * 0.28));
+        p.drawLine(QPointF(s * 0.16, -s * 0.30), QPointF(s * 0.46, -s * 0.42));
+        p.setPen(Qt::NoPen);
+        p.setBrush(glyph);
+        p.drawEllipse(QPointF(s * 0.04, s * 0.30), s * 0.14, s * 0.10);
+        p.drawEllipse(QPointF(s * 0.34, s * 0.20), s * 0.14, s * 0.10);
+        p.restore();
+
+        QFont caption = p.font();
+        caption.setPointSizeF(7.5);
+        caption.setBold(true);
+        caption.setLetterSpacing(QFont::AbsoluteSpacing, 1.5);
+        p.setFont(caption);
+        p.setPen(m_theme.muted);
+        p.drawText(QRectF(center.x() - discR, center.y() + discR * 0.52,
+                          discR * 2.0, discR * 0.34),
+                   Qt::AlignCenter, QStringLiteral("NO ART"));
+    }
 
     const int r = m_pcmRead.load(std::memory_order_acquire);
     const float * samples = m_pcm[r];
@@ -213,19 +268,6 @@ void PortholeWidget::paintEvent(QPaintEvent *)
         pulse.setAlpha(int(55 + 35 * (0.5 + 0.5 * std::sin(m_phase))));
         p.setPen(QPen(pulse, 1.5));
         p.drawEllipse(center, pr, pr);
-    }
-
-    if (m_art.isNull() && !m_playing)
-    {
-        QFont label = p.font();
-        label.setPointSizeF(7.0);
-        label.setBold(true);
-        label.setLetterSpacing(QFont::AbsoluteSpacing, 1.0);
-        p.setFont(label);
-        p.setPen(m_theme.muted);
-        p.drawText(QRectF(center.x() - radius * 0.6, center.y() - 8,
-                          radius * 1.2, 16),
-                   Qt::AlignCenter, QStringLiteral("NO TRANSMISSION"));
     }
 }
 

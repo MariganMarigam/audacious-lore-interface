@@ -90,9 +90,9 @@ TrackSnapshot PlayerBridge::readSnapshot()
     {
         Tuple t = aud_drct_get_tuple();
 
-        s.title = lore::qstr(t.get_str(Tuple::FormattedTitle));
+        s.title = lore::qstr(t.get_str(Tuple::Title));
         if (s.title.isEmpty())
-            s.title = lore::qstr(t.get_str(Tuple::Title));
+            s.title = lore::qstr(t.get_str(Tuple::FormattedTitle));
         if (s.title.isEmpty())
             s.title = QStringLiteral("Unknown signal");
 
@@ -124,8 +124,8 @@ TrackSnapshot PlayerBridge::readSnapshot()
         lore::EntryInfo e = lore::read_entry(pl, idx);
         if (e.valid)
         {
-            s.title =
-                e.title.isEmpty() ? QStringLiteral("Unknown signal") : e.title;
+            s.title = e.rawTitle.isEmpty() ? QStringLiteral("Unknown signal")
+                                           : e.rawTitle;
             s.artist = e.artist.isEmpty() ? QStringLiteral("Unknown artist")
                                           : e.artist;
             s.album = e.album;

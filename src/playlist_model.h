@@ -25,6 +25,7 @@ QString format_ms(int64_t ms);
 struct EntryInfo
 {
     QString title, artist, album, format;
+    QString rawTitle;
     int64_t lengthMs = -1;
     bool valid = false;
 };

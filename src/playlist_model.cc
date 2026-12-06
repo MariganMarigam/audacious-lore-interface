@@ -48,6 +48,10 @@ EntryInfo read_entry(const Playlist & playlist, int row)
         info.title = slash >= 0 ? filename.mid(slash + 1) : filename;
     }
 
+    info.rawTitle = qstr(t.get_str(Tuple::Title));
+    if (info.rawTitle.isEmpty())
+        info.rawTitle = info.title;
+
     info.artist = qstr(t.get_str(Tuple::Artist));
     info.album = qstr(t.get_str(Tuple::Album));
 

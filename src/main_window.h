@@ -75,6 +75,7 @@ private:
     QToolButton * m_mute = nullptr;
     QSlider * m_volume = nullptr;
     QLabel * m_volumeLabel = nullptr;
+    QLabel * m_deckLabel = nullptr;
 
     QDockWidget * m_watchDock = nullptr;
     StationSurface * m_station = nullptr;

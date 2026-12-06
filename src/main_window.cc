@@ -156,8 +156,8 @@ MainWindow::MainWindow(QWidget * parent)
     const Theme theme = Theme::fromSystem();
 
     setWindowTitle(QStringLiteral("Lore Interface"));
-    setMinimumSize(900, 300);
-    resize(1100, 340);
+    setMinimumSize(550, 300);
+    resize(760, 340);
 
     m_station = new StationSurface(theme, this);
     m_station->setMinimumHeight(300);
@@ -216,7 +216,7 @@ MainWindow::MainWindow(QWidget * parent)
     centerLayout->setSpacing(24);
 
     m_porthole = new PortholeWidget(theme, m_centerRow);
-    m_porthole->setMinimumSize(140, 140);
+    m_porthole->setMinimumSize(90, 90);
     centerLayout->addWidget(m_porthole);
 
     auto * centerColumn = new QWidget(m_centerRow);
@@ -261,7 +261,7 @@ MainWindow::MainWindow(QWidget * parent)
     centerLayout->addWidget(centerColumn, 1);
 
     m_sonar = new SonarWidget(theme, m_centerRow);
-    m_sonar->setMinimumSize(140, 140);
+    m_sonar->setMinimumSize(90, 90);
     centerLayout->addWidget(m_sonar);
 
     root->addWidget(m_centerRow, 1);
@@ -272,11 +272,11 @@ MainWindow::MainWindow(QWidget * parent)
     transportLayout->setContentsMargins(0, 0, 0, 0);
     transportLayout->setSpacing(0);
 
-    auto * deckLabel = new QLabel(QStringLiteral("HYDROPHONE // CH 01"),
-                                  transportBar);
-    deckLabel->setObjectName(QStringLiteral("deckLabel"));
-    deckLabel->setFixedWidth(220);
-    transportLayout->addWidget(deckLabel);
+    m_deckLabel = new QLabel(QStringLiteral("HYDROPHONE // CH 01"),
+                             transportBar);
+    m_deckLabel->setObjectName(QStringLiteral("deckLabel"));
+    m_deckLabel->setFixedWidth(220);
+    transportLayout->addWidget(m_deckLabel);
     transportLayout->addStretch();
 
     auto * cluster = new QWidget(transportBar);
@@ -319,7 +319,7 @@ MainWindow::MainWindow(QWidget * parent)
     m_playPause->setIconSize(QSize(22, 22));
     m_playPause->setAccessibleName(QStringLiteral("Play or pause"));
     m_playPause->setIcon(makePlayPauseIcon(false,
-                                          QColor(QStringLiteral("#160F0A")),
+                                          QColor(QStringLiteral("#051014")),
                                           m_playPause->devicePixelRatioF()));
 
     clusterLayout->addWidget(m_prev);
@@ -370,7 +370,7 @@ MainWindow::MainWindow(QWidget * parent)
     };
     applyHeaderFont(stationMark);
     applyHeaderFont(m_status);
-    applyHeaderFont(deckLabel);
+    applyHeaderFont(m_deckLabel);
 
     auto * seekStyle = new SeekProxyStyle;
     seekStyle->setParent(m_seek);
@@ -502,7 +502,11 @@ void MainWindow::updateVisualSizes()
     if (!m_centerRow || !m_porthole || !m_sonar)
         return;
 
-    const int side = std::clamp(m_centerRow->height(), 140, 240);
+    const int side = std::clamp(std::min(m_centerRow->height(), width() / 5), 90, 240);
+
+    if (m_deckLabel)
+        m_deckLabel->setVisible(width() >= 800);
+
     if (side == m_visualSide)
         return;
 
@@ -563,7 +567,7 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
 
     const bool showPause = snapshot.playing && !snapshot.paused;
     m_playPause->setIcon(makePlayPauseIcon(showPause,
-                                          QColor(QStringLiteral("#160F0A")),
+                                          QColor(QStringLiteral("#051014")),
                                           m_playPause->devicePixelRatioF()));
     m_playPause->setToolTip(showPause ? QStringLiteral("Pause")
                                       : QStringLiteral("Play"));

@@ -59,7 +59,7 @@ fi
 
 # QStringLiteral stores UTF-16, so search the UTF-16LE strings.
 strings -el build/loreui.so > build/strings16.txt
-grep -q '#C77B45' build/strings16.txt
+grep -q '#0F6B66' build/strings16.txt
 grep -q '#35E0C8' build/strings16.txt
 
 grep -q 'setInterval(50)' src/watch_log.cc

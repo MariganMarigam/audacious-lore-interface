@@ -145,10 +145,10 @@ WatchLogWidget::WatchLogWidget(const Theme & theme, QWidget * parent)
     m_view->horizontalHeader()->setSectionResizeMode(
         PlaylistTableModel::ColArtist, QHeaderView::Interactive);
     m_view->horizontalHeader()->resizeSection(PlaylistTableModel::ColArtist,
-                                              180);
+                                              140);
     m_view->horizontalHeader()->setSectionResizeMode(
         PlaylistTableModel::ColAlbum, QHeaderView::Interactive);
-    m_view->horizontalHeader()->resizeSection(PlaylistTableModel::ColAlbum, 180);
+    m_view->horizontalHeader()->resizeSection(PlaylistTableModel::ColAlbum, 140);
     m_view->horizontalHeader()->setSectionResizeMode(
         PlaylistTableModel::ColDuration, QHeaderView::Fixed);
     m_view->horizontalHeader()->resizeSection(PlaylistTableModel::ColDuration,

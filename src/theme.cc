@@ -12,18 +12,18 @@
 Theme Theme::fromSystem()
 {
     Theme theme;
-    theme.abyssTop = QColor(QStringLiteral("#07090C"));
-    theme.abyssBottom = QColor(QStringLiteral("#0E1216"));
-    theme.hull = QColor(QStringLiteral("#1A1511"));
-    theme.seam = QColor(QStringLiteral("#3A2E24"));
-    theme.text = QColor(QStringLiteral("#E8DCCB"));
-    theme.hero = QColor(QStringLiteral("#F4E7D3"));
-    theme.muted = QColor(QStringLiteral("#9A8A76"));
-    theme.accent = QColor(QStringLiteral("#C77B45"));
+    theme.abyssTop = QColor(QStringLiteral("#05080C"));
+    theme.abyssBottom = QColor(QStringLiteral("#0A1118"));
+    theme.hull = QColor(QStringLiteral("#101A22"));
+    theme.seam = QColor(QStringLiteral("#2A3D47"));
+    theme.text = QColor(QStringLiteral("#C7D6DD"));
+    theme.hero = QColor(QStringLiteral("#EAF6F7"));
+    theme.muted = QColor(QStringLiteral("#6E8792"));
+    theme.accent = QColor(QStringLiteral("#35E0C8"));
     theme.amber = QColor(QStringLiteral("#F2A65A"));
     theme.coral = QColor(QStringLiteral("#E4573D"));
-    theme.copperDeep = QColor(QStringLiteral("#9A5A32"));
-    theme.brass = QColor(QStringLiteral("#D9A441"));
+    theme.copperDeep = QColor(QStringLiteral("#0F6B66"));
+    theme.brass = QColor(QStringLiteral("#7FF3E6"));
     theme.teal = QColor(QStringLiteral("#35E0C8"));
 
     theme.accentHover = theme.accent.lighter(112);
@@ -50,12 +50,12 @@ QToolButton#transportButton {
     border-radius: 18px; border: 1px solid @seam;
     background: rgba(255, 255, 255, 10);
 }
-QToolButton#transportButton:hover { border-color: @accent; background: rgba(199, 123, 69, 31); }
-QToolButton#transportButton:pressed { background: rgba(199, 123, 69, 61); }
+QToolButton#transportButton:hover { border-color: @accent; background: rgba(53, 224, 200, 31); }
+QToolButton#transportButton:pressed { background: rgba(53, 224, 200, 61); }
 QToolButton#transportButton:disabled { color: @muted; border-color: @seam; }
 QToolButton#transportPrimary {
     min-width: 48px; max-width: 48px; min-height: 48px; max-height: 48px;
-    border-radius: 24px; border: none; background: @accent; color: #160F0A;
+    border-radius: 24px; border: none; background: @accent; color: #051014;
 }
 QToolButton#transportPrimary:hover { background: @accentHover; }
 QToolButton#transportPrimary:pressed { background: @accentPressed; }
@@ -86,7 +86,7 @@ QToolButton#logButton { min-width:48px; max-width:48px; min-height:22px; max-hei
     border-radius:11px; border:1px solid @seam; color:@muted; font-size:8pt; font-weight:bold;
     background:transparent; }
 QToolButton#logButton:hover { border-color:@accent; color:@text; }
-QToolButton#logButton:checked { background:@accent; color:#160F0A; border-color:@accent; }
+QToolButton#logButton:checked { background:@accent; color:#051014; border-color:@accent; }
 QToolButton#logButton:focus { border:2px solid @accent; }
 QWidget#watchLog { background:@abyssBottom; border-top:1px solid @seam; }
 QLabel#watchLogTitle { color:@brass; font-size:8pt; font-weight:bold; }

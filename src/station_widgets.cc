@@ -84,7 +84,7 @@ void PortholeWidget::paintEvent(QPaintEvent *)
     const qreal radius = qMin(w, h) / 2.0 - 2;
 
     QRadialGradient glass(center, radius);
-    glass.setColorAt(0.0, QColor(QStringLiteral("#120D09")));
+    glass.setColorAt(0.0, QColor(QStringLiteral("#0E2029")));
     glass.setColorAt(1.0, QColor(QStringLiteral("#07090C")));
     p.setPen(Qt::NoPen);
     p.setBrush(glass);

@@ -177,10 +177,19 @@ WatchLogWidget::WatchLogWidget(const Theme & theme, QWidget * parent)
             m_onCloseRequested();
     });
 
+    m_hUpdate.connect("playlist update");
+    m_hPosition.connect("playlist position");
+    m_hActivate.connect("playlist activate");
+    m_hPlaying.connect("playlist set playing");
+    m_hTitle.connect("title change");
     m_ready = true;
 }
 
-WatchLogWidget::~WatchLogWidget() {}
+WatchLogWidget::~WatchLogWidget()
+{
+    m_refreshTimer.stop();
+    m_searchTimer.stop();
+}
 
 void WatchLogWidget::setOnSelectionChanged(std::function<void()> callback)
 {

@@ -172,13 +172,6 @@ void PortholeWidget::paintEvent(QPaintEvent *)
         p.restore();
     }
 
-    QFont labelFont = font();
-    labelFont.setPointSize(7);
-    labelFont.setCapitalization(QFont::AllUppercase);
-    p.setFont(labelFont);
-    p.setPen(m_theme.muted);
-    p.drawText(rect(), Qt::AlignCenter, QStringLiteral("PORTHOLE"));
-
     if (!m_art.isNull())
     {
         QPainterPath clip;

@@ -18,6 +18,7 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeySequence>
@@ -273,7 +274,9 @@ private:
 };
 
 MainWindow::MainWindow(QWidget * parent)
-    : QMainWindow(parent)
+    : QMainWindow(parent),
+      m_hRepeat(this, &MainWindow::syncRepeatShuffle),
+      m_hShuffle(this, &MainWindow::syncRepeatShuffle)
 {
     const Theme theme = Theme::fromSystem();
 
@@ -306,9 +309,6 @@ MainWindow::MainWindow(QWidget * parent)
 
     auto * topBar = new QWidget(m_station);
     topBar->setFixedHeight(26);
-    auto * topLayout = new QHBoxLayout(topBar);
-    topLayout->setContentsMargins(0, 0, 0, 0);
-    topLayout->setSpacing(8);
 
     auto * stationMark =
         new QLabel(QStringLiteral("LEVIATHAN // DECK 01"), topBar);
@@ -319,11 +319,11 @@ MainWindow::MainWindow(QWidget * parent)
 
     m_logButton = new QToolButton(topBar);
     m_logButton->setObjectName(QStringLiteral("logButton"));
-    m_logButton->setText(QStringLiteral("LOG"));
+    m_logButton->setText(QStringLiteral("PLAYLIST"));
     m_logButton->setCheckable(true);
-    m_logButton->setFixedSize(48, 22);
-    m_logButton->setAccessibleName(QStringLiteral("Toggle watch log"));
-    m_logButton->setToolTip(QStringLiteral("Toggle watch log"));
+    m_logButton->setFixedSize(76, 22);
+    m_logButton->setAccessibleName(QStringLiteral("Show or hide the playlist"));
+    m_logButton->setToolTip(QStringLiteral("Show or hide the playlist"));
 
     m_systemButton = new QToolButton(topBar);
     m_systemButton->setObjectName(QStringLiteral("systemButton"));
@@ -333,11 +333,23 @@ MainWindow::MainWindow(QWidget * parent)
     m_systemButton->setAccessibleName(QStringLiteral("System menu"));
     m_systemButton->setToolTip(QStringLiteral("System menu"));
 
-    topLayout->addWidget(stationMark);
-    topLayout->addWidget(m_systemButton);
-    topLayout->addStretch();
-    topLayout->addWidget(m_logButton);
-    topLayout->addWidget(m_status);
+    auto * topLayout = new QGridLayout(topBar);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->setHorizontalSpacing(8);
+    topLayout->setColumnStretch(0, 1);
+    topLayout->setColumnStretch(1, 1);
+    topLayout->setColumnStretch(2, 1);
+
+    auto * rightGroup = new QWidget(topBar);
+    auto * rightLayout = new QHBoxLayout(rightGroup);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(8);
+    rightLayout->addWidget(m_logButton);
+    rightLayout->addWidget(m_status);
+
+    topLayout->addWidget(m_systemButton, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
+    topLayout->addWidget(stationMark,    0, 1, Qt::AlignCenter);
+    topLayout->addWidget(rightGroup,     0, 2, Qt::AlignRight | Qt::AlignVCenter);
     root->addWidget(topBar);
 
     m_centerRow = new QWidget(m_station);
@@ -356,18 +368,14 @@ MainWindow::MainWindow(QWidget * parent)
     columnLayout->setSpacing(6);
     columnLayout->setAlignment(Qt::AlignVCenter);
 
-    m_title = new ElidedLabel(centerColumn);
-    m_title->setObjectName(QStringLiteral("trackTitle"));
-    m_title->setFixedHeight(36);
     m_artist = new ElidedLabel(centerColumn);
     m_artist->setObjectName(QStringLiteral("trackArtist"));
-    m_artist->setFixedHeight(22);
-    m_album = new ElidedLabel(centerColumn);
-    m_album->setObjectName(QStringLiteral("trackAlbum"));
-    m_album->setFixedHeight(18);
-    columnLayout->addWidget(m_title);
+    m_artist->setFixedHeight(26);
+    m_title = new ElidedLabel(centerColumn);
+    m_title->setObjectName(QStringLiteral("trackTitle"));
+    m_title->setFixedHeight(46);
     columnLayout->addWidget(m_artist);
-    columnLayout->addWidget(m_album);
+    columnLayout->addWidget(m_title);
 
     auto * spacer = new QWidget(centerColumn);
     spacer->setFixedHeight(4);
@@ -424,6 +432,22 @@ MainWindow::MainWindow(QWidget * parent)
     m_next = new QToolButton(cluster);
     m_next->setObjectName(QStringLiteral("transportButton"));
 
+    m_repeat = new QToolButton(cluster);
+    m_shuffle = new QToolButton(cluster);
+    for (QToolButton * b : {m_repeat, m_shuffle})
+    {
+        b->setObjectName(QStringLiteral("transportToggle"));
+        b->setCheckable(true);
+        b->setFocusPolicy(Qt::StrongFocus);
+        b->setIconSize(QSize(16, 16));
+    }
+    setThemedIcon(m_repeat, "media-playlist-repeat", QStringLiteral("REP"));
+    setThemedIcon(m_shuffle, "media-playlist-shuffle", QStringLiteral("SHU"));
+    m_repeat->setToolTip(QStringLiteral("Repeat"));
+    m_repeat->setAccessibleName(QStringLiteral("Toggle repeat"));
+    m_shuffle->setToolTip(QStringLiteral("Shuffle"));
+    m_shuffle->setAccessibleName(QStringLiteral("Toggle shuffle"));
+
     auto configureTransportButton = [](QToolButton * button,
                                        const char * iconName,
                                        const QString & fallbackText,
@@ -457,6 +481,9 @@ MainWindow::MainWindow(QWidget * parent)
     clusterLayout->addWidget(m_playPause);
     clusterLayout->addWidget(m_stop);
     clusterLayout->addWidget(m_next);
+    clusterLayout->addSpacing(6);
+    clusterLayout->addWidget(m_repeat);
+    clusterLayout->addWidget(m_shuffle);
     transportLayout->addWidget(cluster);
     transportLayout->addStretch();
 
@@ -528,6 +555,16 @@ MainWindow::MainWindow(QWidget * parent)
             [this] { m_bridge.stopPlayback(); });
     connect(m_next, &QToolButton::clicked, this,
             [this] { m_bridge.next(); });
+
+    connect(m_repeat, &QToolButton::clicked, this, [this] {
+        aud_set_bool("repeat", m_repeat->isChecked());
+    });
+    connect(m_shuffle, &QToolButton::clicked, this, [this] {
+        aud_set_bool("shuffle", m_shuffle->isChecked());
+    });
+    syncRepeatShuffle();
+    m_hRepeat.connect("set repeat");
+    m_hShuffle.connect("set shuffle");
 
     connect(m_seek, &QSlider::sliderPressed, this,
             &MainWindow::onSeekPressed);
@@ -931,7 +968,6 @@ void MainWindow::refreshTrack(const TrackSnapshot & snapshot)
 {
     m_title->setFullText(snapshot.title);
     m_artist->setFullText(snapshot.artist);
-    m_album->setFullText(snapshot.album);
 }
 
 void MainWindow::refreshState(const TrackSnapshot & snapshot)
@@ -942,9 +978,9 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
     else if (snapshot.paused)
         status = QStringLiteral("PAUSED");
     else if (!snapshot.ready)
-        status = QStringLiteral("ACQUIRING");
+        status = QStringLiteral("LOADING");
     else
-        status = QStringLiteral("ON AIR");
+        status = QStringLiteral("PLAYING");
     m_status->setText(status);
 
     const bool showPause = snapshot.playing && !snapshot.paused;
@@ -1043,6 +1079,16 @@ void MainWindow::onVolumeChanged(int value)
 }
 
 void MainWindow::onMuteClicked() { m_bridge.toggleMute(); }
+
+void MainWindow::syncRepeatShuffle()
+{
+    if (!m_repeat || !m_shuffle)
+        return;
+    const QSignalBlocker br(m_repeat);
+    const QSignalBlocker bs(m_shuffle);
+    m_repeat->setChecked(aud_get_bool("repeat"));
+    m_shuffle->setChecked(aud_get_bool("shuffle"));
+}
 
 void MainWindow::closeEvent(QCloseEvent * event)
 {

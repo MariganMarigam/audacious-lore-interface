@@ -67,6 +67,7 @@ private:
     void onSeekMoved(int value);
     void onVolumeChanged(int value);
     void onMuteClicked();
+    void syncRepeatShuffle();
 
     PlayerBridge m_bridge;   // first data member; value member, never parented
 
@@ -77,11 +78,12 @@ private:
     QLabel * m_status = nullptr;
     ElidedLabel * m_title = nullptr;
     ElidedLabel * m_artist = nullptr;
-    ElidedLabel * m_album = nullptr;
     QToolButton * m_prev = nullptr;
     QToolButton * m_playPause = nullptr;
     QToolButton * m_stop = nullptr;
     QToolButton * m_next = nullptr;
+    QToolButton * m_repeat = nullptr;
+    QToolButton * m_shuffle = nullptr;
     QSlider * m_seek = nullptr;
     QLabel * m_timeLabel = nullptr;
     QToolButton * m_mute = nullptr;
@@ -108,6 +110,9 @@ private:
     bool m_visPreferred = true;
     bool m_dockHostRegistered = false;
     bool m_shuttingDown = false;
+
+    HookReceiver<MainWindow> m_hRepeat;
+    HookReceiver<MainWindow> m_hShuffle;
 };
 
 #endif

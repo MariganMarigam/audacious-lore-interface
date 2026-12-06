@@ -11,15 +11,13 @@
 #include <QThread>
 
 #include <algorithm>
+#include <climits>
 
 #include <libaudcore/drct.h>
 #include <libaudcore/objects.h>
+#include <libaudcore/playlist.h>
 
-static QString qstr(const String & s)
-{
-    const char * raw = s;
-    return raw ? QString::fromUtf8(raw) : QString();
-}
+#include "playlist_model.h"
 
 PlayerBridge::PlayerBridge(QObject * parent) : QObject(parent) {}
 
@@ -92,29 +90,57 @@ TrackSnapshot PlayerBridge::readSnapshot()
     {
         Tuple t = aud_drct_get_tuple();
 
-        s.title = qstr(t.get_str(Tuple::FormattedTitle));
+        s.title = lore::qstr(t.get_str(Tuple::FormattedTitle));
         if (s.title.isEmpty())
-            s.title = qstr(t.get_str(Tuple::Title));
+            s.title = lore::qstr(t.get_str(Tuple::Title));
         if (s.title.isEmpty())
             s.title = QStringLiteral("Unknown signal");
 
-        s.artist = qstr(t.get_str(Tuple::Artist));
+        s.artist = lore::qstr(t.get_str(Tuple::Artist));
         if (s.artist.isEmpty())
             s.artist = QStringLiteral("Unknown artist");
 
-        s.album = qstr(t.get_str(Tuple::Album));
+        s.album = lore::qstr(t.get_str(Tuple::Album));
 
         s.timeMs = aud_drct_get_time();
         s.lengthMs = aud_drct_get_length();
     }
-    else
+    else if (s.playing)
     {
-        s.title = s.playing ? QStringLiteral("Acquiring signal")
-                            : QStringLiteral("No signal");
+        s.title = QStringLiteral("Acquiring signal");
         s.artist = QStringLiteral("Unknown artist");
         s.album.clear();
         s.timeMs = 0;
         s.lengthMs = -1;
+    }
+    else
+    {
+        Playlist pl = Playlist::active_playlist();
+        int idx = pl.get_focus();
+        if (idx < 0)
+            idx = pl.get_position();
+        if (idx < 0 && pl.n_entries() > 0)
+            idx = 0;
+        lore::EntryInfo e = lore::read_entry(pl, idx);
+        if (e.valid)
+        {
+            s.title =
+                e.title.isEmpty() ? QStringLiteral("Unknown signal") : e.title;
+            s.artist = e.artist.isEmpty() ? QStringLiteral("Unknown artist")
+                                          : e.artist;
+            s.album = e.album;
+            s.lengthMs =
+                (e.lengthMs > 0 && e.lengthMs <= INT_MAX) ? (int) e.lengthMs : -1;
+            s.timeMs = 0;
+        }
+        else
+        {
+            s.title = QStringLiteral("No signal");
+            s.artist = QStringLiteral("Unknown artist");
+            s.album.clear();
+            s.timeMs = 0;
+            s.lengthMs = -1;
+        }
     }
 
     s.volume = std::clamp(aud_drct_get_volume_main(), 0, 100);

@@ -532,10 +532,12 @@ void MainWindow::refreshPosition(int timeMs, int lengthMs)
     if (m_dragActive)
         return;
 
+    const bool seekable = m_bridge.isSeekable();
+
     if (lengthMs > 0)
     {
         m_seek->setRange(0, lengthMs);
-        m_seek->setEnabled(true);
+        m_seek->setEnabled(seekable);
         if (!m_seek->isSliderDown())
             m_seek->setValue(std::clamp(timeMs, 0, lengthMs));
         m_timeLabel->setText(formatTime(timeMs) + QStringLiteral(" / ") +

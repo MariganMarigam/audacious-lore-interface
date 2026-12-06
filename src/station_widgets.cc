@@ -294,23 +294,42 @@ SonarWidget::SonarWidget(const Theme & theme, QWidget * parent)
 
 SonarWidget::~SonarWidget()
 {
-    if (m_visEnabled)
+    if (m_visActive)
         aud_visualizer_remove(this);
 }
 
 void SonarWidget::setVisualizerEnabled(bool enabled)
 {
-    if (enabled == m_visEnabled)
+    m_userEnabled = enabled;
+    applyVis();
+    update();
+}
+
+void SonarWidget::applyVis()
+{
+    const bool want = m_userEnabled && isVisible();
+    if (want == m_visActive)
         return;
-    m_visEnabled = enabled;
-    if (enabled)
+    m_visActive = want;
+    if (want)
         aud_visualizer_add(this);
     else
     {
         aud_visualizer_remove(this);
         clear();
     }
-    update();
+}
+
+void SonarWidget::showEvent(QShowEvent * e)
+{
+    QWidget::showEvent(e);
+    applyVis();
+}
+
+void SonarWidget::hideEvent(QHideEvent * e)
+{
+    QWidget::hideEvent(e);
+    applyVis();
 }
 
 void SonarWidget::clear()
@@ -322,14 +341,14 @@ void SonarWidget::clear()
 
 void SonarWidget::render_freq(const float * freq)
 {
-    if (!m_visEnabled)
+    if (!m_visActive)
         return;
     for (int i = 0; i < kBands; ++i)
     {
-        float x = 40.f + compute_freq_band(freq, m_xscale, i, kBands);
-        x = std::clamp(x, 0.f, 40.f);
-        m_peaks[i] = std::max(x, m_peaks[i] - 1.5f);
-        m_levels[i] = x;
+        float v = 40.f + compute_freq_band(freq, m_xscale, i, kBands);
+        v = std::clamp(v, 0.f, 40.f);
+        m_levels[i] = v;
+        m_peaks[i] = std::max(v, m_peaks[i] - 1.5f);
     }
     update();
 }
@@ -344,69 +363,62 @@ void SonarWidget::paintEvent(QPaintEvent *)
     const QPointF center(w / 2.0, h / 2.0);
     const qreal radius = qMin(w, h) / 2.0 - 2;
 
+    static const qreal ringF[4] = {0.30, 0.55, 0.80, 0.97};
     static const int alphas[4] = {60, 45, 30, 20};
-    static const int radii[4] = {24, 48, 72, 88};
     p.setBrush(Qt::NoBrush);
     for (int i = 0; i < 4; ++i)
     {
         const QColor ring(m_theme.teal.red(), m_theme.teal.green(),
                           m_theme.teal.blue(), alphas[i]);
         p.setPen(QPen(ring, 1));
-        p.drawEllipse(center, radii[i], radii[i]);
+        p.drawEllipse(center, radius * ringF[i], radius * ringF[i]);
     }
-
     p.setPen(QPen(m_theme.seam, 1));
-    for (int i = 0; i < 12; ++i)
+    for (int i = 0; i < 24; ++i)
     {
         p.save();
         p.translate(center);
-        p.rotate(i * 30.0);
-        p.drawLine(QPointF(0, -84), QPointF(0, -88));
+        p.rotate(i * 15.0);
+        p.drawLine(QPointF(0, -radius * 0.95), QPointF(0, -radius));
         p.restore();
     }
-
-    QColor sweep = m_theme.teal;
-    sweep.setAlpha(120);
-    p.setPen(QPen(sweep, 1.5));
-    p.save();
-    p.translate(center);
-    p.rotate(-35.0);
-    p.drawLine(QPointF(0, 0), QPointF(0, -88));
-    p.restore();
 
     p.setPen(Qt::NoPen);
     p.setBrush(m_theme.teal);
     p.drawEllipse(center, 3.0, 3.0);
 
-    if (m_visEnabled)
+    if (m_visActive)
     {
-        const qreal r0 = radius * 0.52;
-        const qreal start = qDegreesToRadians(210.0);
-        const qreal span = qDegreesToRadians(120.0);
-        for (int i = 0; i < kBands; ++i)
+        constexpr int kDrawBars = 64;
+        const qreal r0 = radius * 0.28;
+        for (int k = 0; k < kDrawBars; ++k)
         {
-            const qreal level = std::clamp(m_levels[i], 0.f, 40.f);
-            const qreal angle = start + span * (i + 0.5) / kBands;
+            const int band = k < kBands ? k : (kDrawBars - 1 - k);
+            const qreal level = std::clamp(m_levels[band], 0.f, 40.f) / 40.0;
+            const qreal peak = std::clamp(m_peaks[band], 0.f, 40.f) / 40.0;
+            const qreal angle = -1.5707963 + 6.2831853 * (k + 0.5) / kDrawBars;
             const qreal dx = std::cos(angle);
             const qreal dy = std::sin(angle);
-            const qreal r1 = r0 + radius * 0.36 * level / 40.0;
+            const qreal r1 = r0 + radius * 0.66 * level;
 
             QColor bar = m_theme.teal;
-            bar.setAlpha(70 + static_cast<int>(150 * level / 40.0));
-            p.setPen(QPen(bar, 2));
+            bar.setAlpha(70 + int(150 * level));
+            p.setPen(QPen(bar, qMax(1.5, radius * 0.012)));
             p.drawLine(QPointF(center.x() + r0 * dx, center.y() + r0 * dy),
                        QPointF(center.x() + r1 * dx, center.y() + r1 * dy));
 
-            const qreal peak = std::clamp(m_peaks[i], 0.f, 40.f);
-            const qreal rp = r0 + radius * 0.36 * peak / 40.0 + 2.0;
+            const qreal rp = r0 + radius * 0.66 * peak + 2.0;
             QColor dot = m_theme.hero;
             dot.setAlpha(180);
             p.setPen(Qt::NoPen);
             p.setBrush(dot);
-            p.drawEllipse(
-                QPointF(center.x() + rp * dx, center.y() + rp * dy), 1.0, 1.0);
+            p.drawEllipse(QPointF(center.x() + rp * dx, center.y() + rp * dy),
+                          1.0, 1.0);
         }
     }
+    p.setPen(Qt::NoPen);
+    p.setBrush(m_theme.teal);
+    p.drawEllipse(center, 3.0, 3.0);
 
     QFont labelFont = font();
     labelFont.setPointSize(7);

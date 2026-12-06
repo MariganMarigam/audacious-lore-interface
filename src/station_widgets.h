@@ -71,20 +71,24 @@ public:
     explicit SonarWidget(const Theme & theme, QWidget * parent = nullptr);
     ~SonarWidget() override;
     void setVisualizerEnabled(bool enabled);
-    bool visualizerEnabled() const { return m_visEnabled; }
+    bool visualizerEnabled() const { return m_userEnabled; }
 
 protected:
     void paintEvent(QPaintEvent * event) override;
+    void showEvent(QShowEvent * event) override;
+    void hideEvent(QHideEvent * event) override;
     void clear() override;
     void render_freq(const float * freq) override;
 
 private:
+    void applyVis();
     static constexpr int kBands = 32;
     Theme m_theme;
     float m_xscale[kBands + 1]{};
     float m_levels[kBands]{};
     float m_peaks[kBands]{};
-    bool m_visEnabled = false;
+    bool m_visActive = false;
+    bool m_userEnabled = false;
 };
 
 #endif

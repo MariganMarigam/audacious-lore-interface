@@ -214,6 +214,19 @@ void PortholeWidget::paintEvent(QPaintEvent *)
         p.setPen(QPen(pulse, 1.5));
         p.drawEllipse(center, pr, pr);
     }
+
+    if (m_art.isNull() && !m_playing)
+    {
+        QFont label = p.font();
+        label.setPointSizeF(7.0);
+        label.setBold(true);
+        label.setLetterSpacing(QFont::AbsoluteSpacing, 1.0);
+        p.setFont(label);
+        p.setPen(m_theme.muted);
+        p.drawText(QRectF(center.x() - radius * 0.6, center.y() - 8,
+                          radius * 1.2, 16),
+                   Qt::AlignCenter, QStringLiteral("NO TRANSMISSION"));
+    }
 }
 
 void PortholeWidget::setPlaying(bool playing)

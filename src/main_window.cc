@@ -6,10 +6,12 @@
 
 #include "main_window.h"
 
+#include "click_focus_guard.h"
 #include "station_widgets.h"
 #include "theme.h"
 #include "watch_log.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
@@ -801,6 +803,9 @@ MainWindow::MainWindow(QWidget * parent)
     audqt::register_dock_host(this);
     m_dockHostRegistered = true;
     restoreSettings();
+
+    for (auto * button : findChildren<QAbstractButton *>())
+        new ClickFocusGuard(button);
 }
 
 MainWindow::~MainWindow()

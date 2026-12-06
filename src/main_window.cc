@@ -276,7 +276,9 @@ private:
 MainWindow::MainWindow(QWidget * parent)
     : QMainWindow(parent),
       m_hRepeat(this, &MainWindow::syncRepeatShuffle),
-      m_hShuffle(this, &MainWindow::syncRepeatShuffle)
+      m_hShuffle(this, &MainWindow::syncRepeatShuffle),
+      m_hPlaybackReady(this, &MainWindow::refreshAlbumArt),
+      m_hArtReady(this, &MainWindow::refreshAlbumArt)
 {
     const Theme theme = Theme::fromSystem();
 
@@ -555,6 +557,10 @@ MainWindow::MainWindow(QWidget * parent)
             [this] { m_bridge.stopPlayback(); });
     connect(m_next, &QToolButton::clicked, this,
             [this] { m_bridge.next(); });
+
+    m_hPlaybackReady.connect("playback ready");
+    m_hArtReady.connect("art ready");
+    refreshAlbumArt();
 
     connect(m_repeat, &QToolButton::clicked, this, [this] {
         aud_set_bool("repeat", m_repeat->isChecked());
@@ -924,6 +930,7 @@ void MainWindow::updateVisualSizes()
         return;
 
     m_visualSide = side;
+    refreshAlbumArt();
     m_porthole->setFixedSize(side, side);
     m_sonar->setFixedSize(side, side);
 }
@@ -951,6 +958,7 @@ void MainWindow::startLiveUpdates()
 {
     m_bridge.start();
     m_bridge.refreshNow();
+    refreshAlbumArt();
     if (m_sonar)
         m_sonar->setVisualizerEnabled(m_visPreferred);
     refreshShellState();
@@ -968,6 +976,7 @@ void MainWindow::refreshTrack(const TrackSnapshot & snapshot)
 {
     m_title->setFullText(snapshot.title);
     m_artist->setFullText(snapshot.artist);
+    refreshAlbumArt();
 }
 
 void MainWindow::refreshState(const TrackSnapshot & snapshot)
@@ -1088,6 +1097,52 @@ void MainWindow::syncRepeatShuffle()
     const QSignalBlocker bs(m_shuffle);
     m_repeat->setChecked(aud_get_bool("repeat"));
     m_shuffle->setChecked(aud_get_bool("shuffle"));
+}
+
+void MainWindow::refreshAlbumArt()
+{
+    if (m_shuttingDown)
+        return;
+
+    const int side = m_visualSide > 0 ? m_visualSide : 120;
+
+    QString filename;
+    if (aud_drct_get_ready() || aud_drct_get_playing())
+    {
+        const Playlist pl = Playlist::playing_playlist();
+        if (pl.exists() && pl.get_position() >= 0)
+            filename = QString::fromUtf8(
+                (const char *) pl.entry_filename(pl.get_position()));
+    }
+    if (filename.isEmpty())
+    {
+        const Playlist pl = Playlist::active_playlist();
+        int idx = pl.get_focus();
+        if (idx < 0)
+            idx = pl.get_position();
+        if (pl.exists() && idx >= 0 && idx < pl.n_entries())
+            filename = QString::fromUtf8((const char *) pl.entry_filename(idx));
+    }
+
+    const QString key = filename + QLatin1Char('@') + QString::number(side);
+    if (key == m_artKey && !m_albumArt.isNull())
+        return;
+    m_artKey = key;
+
+    QPixmap art;
+    if (!filename.isEmpty())
+    {
+        const QByteArray fn = filename.toUtf8();
+        art = audqt::art_request(fn.constData(), side, side);
+        if (art.isNull())
+            art = audqt::art_request_current(side, side);
+    }
+
+    m_albumArt = art;
+    if (m_porthole)
+        m_porthole->setAlbumArt(art);
+    if (m_station)
+        m_station->setBackdrop(art);
 }
 
 void MainWindow::closeEvent(QCloseEvent * event)

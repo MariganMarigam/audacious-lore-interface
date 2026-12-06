@@ -7,6 +7,7 @@
 #ifndef LORE_STATION_WIDGETS_H
 #define LORE_STATION_WIDGETS_H
 
+#include <QPixmap>
 #include <QWidget>
 
 #include <libaudcore/visualizer.h>
@@ -18,24 +19,30 @@ class StationSurface final : public QWidget
 public:
     explicit StationSurface(const Theme & theme, QWidget * parent = nullptr);
     void setTheme(const Theme & theme);
+    void setBackdrop(const QPixmap & art);
 
 protected:
     void paintEvent(QPaintEvent * event) override;
+    void resizeEvent(QResizeEvent * event) override;
 
 private:
+    void rebuildBackdrop();
     Theme m_theme;
+    QPixmap m_artSource, m_backdrop;
 };
 
 class PortholeWidget final : public QWidget
 {
 public:
     explicit PortholeWidget(const Theme & theme, QWidget * parent = nullptr);
+    void setAlbumArt(const QPixmap & art);
 
 protected:
     void paintEvent(QPaintEvent * event) override;
 
 private:
     Theme m_theme;
+    QPixmap m_art;
 };
 
 class SonarWidget final : public QWidget, public Visualizer

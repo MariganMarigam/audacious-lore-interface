@@ -44,6 +44,17 @@ void StationSurface::paintEvent(QPaintEvent *)
     background.setColorAt(1.0, m_theme.hull);
     p.fillRect(rect(), background);
 
+    if (!m_backdrop.isNull())
+    {
+        p.setOpacity(0.20);
+        p.drawPixmap(0, 0, m_backdrop);
+        p.setOpacity(1.0);
+        QLinearGradient veil(0, 0, 0, h * 0.72);
+        veil.setColorAt(0.0, QColor(5, 8, 12, 90));
+        veil.setColorAt(1.0, QColor(5, 8, 12, 235));
+        p.fillRect(QRect(0, 0, w, int(h * 0.72)), veil);
+    }
+
     QColor topBloom = m_theme.accent;
     topBloom.setAlpha(18);
     QColor topBloomEdge = m_theme.accent;
@@ -73,9 +84,40 @@ void StationSurface::paintEvent(QPaintEvent *)
     p.drawLine(0, h - 64, w, h - 64);
 }
 
+void StationSurface::setBackdrop(const QPixmap & art)
+{
+    m_artSource = art;
+    rebuildBackdrop();
+    update();
+}
+
+void StationSurface::rebuildBackdrop()
+{
+    m_backdrop = QPixmap();
+    if (m_artSource.isNull() || width() < 8 || height() < 8)
+        return;
+    const QPixmap tiny = m_artSource.scaled(
+        24, 24, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    m_backdrop = tiny.scaled(width(), qMax(1, int(height() * 0.68)),
+                             Qt::KeepAspectRatioByExpanding,
+                             Qt::SmoothTransformation);
+}
+
+void StationSurface::resizeEvent(QResizeEvent * event)
+{
+    QWidget::resizeEvent(event);
+    rebuildBackdrop();
+}
+
 PortholeWidget::PortholeWidget(const Theme & theme, QWidget * parent)
     : QWidget(parent), m_theme(theme)
 {
+}
+
+void PortholeWidget::setAlbumArt(const QPixmap & art)
+{
+    m_art = art;
+    update();
 }
 
 void PortholeWidget::paintEvent(QPaintEvent *)

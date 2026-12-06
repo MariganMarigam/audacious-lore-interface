@@ -8,6 +8,7 @@
 #define LORE_MAIN_WINDOW_H
 
 #include <QMainWindow>
+#include <QPixmap>
 #include <QString>
 
 #include <libaudqt/dock.h>
@@ -68,6 +69,7 @@ private:
     void onVolumeChanged(int value);
     void onMuteClicked();
     void syncRepeatShuffle();
+    void refreshAlbumArt();
 
     PlayerBridge m_bridge;   // first data member; value member, never parented
 
@@ -99,6 +101,8 @@ private:
     QToolButton * m_logButton = nullptr;
     WatchLogWidget * m_watchLog = nullptr;
     int m_visualSide = 0;
+    QPixmap m_albumArt;
+    QString m_artKey;
 
     QToolButton * m_systemButton = nullptr;
     QMenu * m_systemMenu = nullptr;
@@ -113,6 +117,8 @@ private:
 
     HookReceiver<MainWindow> m_hRepeat;
     HookReceiver<MainWindow> m_hShuffle;
+    HookReceiver<MainWindow> m_hPlaybackReady;
+    HookReceiver<MainWindow> m_hArtReady;
 };
 
 #endif

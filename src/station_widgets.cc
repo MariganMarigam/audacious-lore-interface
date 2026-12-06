@@ -9,11 +9,13 @@
 #include <QFont>
 #include <QLinearGradient>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPen>
 #include <QRadialGradient>
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #include <libaudcore/interface.h>
 
@@ -110,8 +112,22 @@ void StationSurface::resizeEvent(QResizeEvent * event)
 }
 
 PortholeWidget::PortholeWidget(const Theme & theme, QWidget * parent)
-    : QWidget(parent), m_theme(theme)
+    : QWidget(parent), Visualizer(Visualizer::MonoPCM), m_theme(theme)
 {
+    m_idleTimer = new QTimer(this);
+    m_idleTimer->setInterval(40);
+    connect(m_idleTimer, &QTimer::timeout, this, [this] {
+        m_phase += 0.06;
+        if (m_phase > 6.2831853)
+            m_phase -= 6.2831853;
+        update();
+    });
+}
+
+PortholeWidget::~PortholeWidget()
+{
+    if (m_visActive)
+        aud_visualizer_remove(this);
 }
 
 void PortholeWidget::setAlbumArt(const QPixmap & art)
@@ -162,6 +178,112 @@ void PortholeWidget::paintEvent(QPaintEvent *)
     p.setFont(labelFont);
     p.setPen(m_theme.muted);
     p.drawText(rect(), Qt::AlignCenter, QStringLiteral("PORTHOLE"));
+
+    if (!m_art.isNull())
+    {
+        QPainterPath clip;
+        clip.addEllipse(center, radius * 0.64, radius * 0.64);
+        p.save();
+        p.setClipPath(clip);
+        const int d = int(radius * 1.28);
+        const QPixmap scaled = m_art.scaled(d, d, Qt::KeepAspectRatioByExpanding,
+                                           Qt::SmoothTransformation);
+        p.drawPixmap(QPointF(center.x() - scaled.width() / 2.0,
+                             center.y() - scaled.height() / 2.0), scaled);
+        p.restore();
+    }
+
+    const int r = m_pcmRead.load(std::memory_order_acquire);
+    const float * samples = m_pcm[r];
+    const qreal rBase = radius * 0.82;
+    QPainterPath wave;
+    for (int i = 0; i < kHalf; ++i)
+    {
+        const float v = std::clamp(samples[i * 2], -1.0f, 1.0f);
+        const qreal ang = -1.5707963 + 6.2831853 * i / kHalf;
+        const qreal rr = rBase + v * radius * 0.10;
+        const QPointF pt(center.x() + rr * std::cos(ang),
+                         center.y() + rr * std::sin(ang));
+        i == 0 ? wave.moveTo(pt) : wave.lineTo(pt);
+    }
+    wave.closeSubpath();
+    QColor pen = m_theme.teal;
+    pen.setAlpha(m_visActive ? 220 : 120);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(pen, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(wave);
+
+    if (!m_playing)
+    {
+        const qreal pr = rBase + std::sin(m_phase) * radius * 0.04;
+        QColor pulse = m_theme.accent;
+        pulse.setAlpha(int(55 + 35 * (0.5 + 0.5 * std::sin(m_phase))));
+        p.setPen(QPen(pulse, 1.5));
+        p.drawEllipse(center, pr, pr);
+    }
+}
+
+void PortholeWidget::setPlaying(bool playing)
+{
+    m_playing = playing;
+    if (!m_idleTimer)
+        return;
+    if (playing || !isVisible())
+        m_idleTimer->stop();
+    else if (!m_idleTimer->isActive())
+        m_idleTimer->start();
+}
+
+void PortholeWidget::setVisualizerEnabled(bool enabled)
+{
+    m_userEnabled = enabled;
+    applyVis();
+    update();
+}
+
+void PortholeWidget::applyVis()
+{
+    const bool want = m_userEnabled && isVisible();
+    if (want == m_visActive)
+        return;
+    m_visActive = want;
+    if (want)
+        aud_visualizer_add(this);
+    else
+    {
+        aud_visualizer_remove(this);
+        clear();
+    }
+}
+
+void PortholeWidget::showEvent(QShowEvent * e)
+{
+    QWidget::showEvent(e);
+    applyVis();
+    if (!m_playing)
+        m_idleTimer->start();
+}
+
+void PortholeWidget::hideEvent(QHideEvent * e)
+{
+    QWidget::hideEvent(e);
+    applyVis();
+    m_idleTimer->stop();
+}
+
+void PortholeWidget::clear()
+{
+    for (int b = 0; b < 2; ++b)
+        std::fill(m_pcm[b], m_pcm[b] + kPcm, 0.0f);
+    update();
+}
+
+void PortholeWidget::render_mono_pcm(const float * pcm)
+{
+    const int w = 1 - m_pcmRead.load(std::memory_order_relaxed);
+    std::memcpy(m_pcm[w], pcm, sizeof(float) * kPcm);
+    m_pcmRead.store(w, std::memory_order_release);
+    update();
 }
 
 SonarWidget::SonarWidget(const Theme & theme, QWidget * parent)

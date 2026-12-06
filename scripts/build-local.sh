@@ -12,6 +12,7 @@ SOURCES=(
   src/loreui.cc
   src/main_window.cc
   src/player_bridge.cc
+  src/playlist_model.cc
   src/theme.cc
   src/station_widgets.cc
 )

@@ -209,6 +209,31 @@ static QAction * addToggle(QMenu * menu, QWidget * owner, const QString & text,
     return a;
 }
 
+static QAction * addConfigToggle(QMenu * menu, QWidget * owner,
+                                 const audqt::MenuItem & item)
+{
+    QAction * a = audqt::menu_action(item, "audacious", owner);
+    menu->addAction(a);
+    return a;
+}
+
+static const audqt::MenuItem kRepeatItem =
+    audqt::MenuToggle({N_("_Repeat"), "media-playlist-repeat", "Ctrl+R"},
+                      {nullptr, "repeat", "set repeat"});
+static const audqt::MenuItem kShuffleItem =
+    audqt::MenuToggle({N_("S_huffle"), "media-playlist-shuffle", "Ctrl+S"},
+                      {nullptr, "shuffle", "set shuffle"});
+static const audqt::MenuItem kAlbumShuffleItem =
+    audqt::MenuToggle({N_("Shuffle by Albu_m")},
+                      {nullptr, "album_shuffle", "set album_shuffle"});
+static const audqt::MenuItem kNoAdvanceItem =
+    audqt::MenuToggle({N_("N_o Playlist Advance"), nullptr, "Ctrl+N"},
+                      {nullptr, "no_playlist_advance", "set no_playlist_advance"});
+static const audqt::MenuItem kStopAfterItem =
+    audqt::MenuToggle({N_("Stop A_fter This Song"), nullptr, "Ctrl+M"},
+                      {nullptr, "stop_after_current_song",
+                       "set stop_after_current_song"});
+
 class LoreDockWidget final : public QDockWidget
 {
 public:
@@ -519,12 +544,14 @@ MainWindow::MainWindow(QWidget * parent)
     connect(m_logButton, &QToolButton::toggled, this,
             [this](bool on) { setWatchLogVisible(on); });
     connect(m_watchDock, &QDockWidget::visibilityChanged, this,
-            [this](bool on) {
+            [this](bool) {
+                const bool on = !m_watchDock->isHidden();
                 if (m_logButton->isChecked() != on)
                 {
                     const QSignalBlocker blocker(m_logButton);
                     m_logButton->setChecked(on);
                 }
+                refreshShellState();
             });
 
     setStyleSheet(theme.styleSheet());
@@ -619,6 +646,73 @@ void MainWindow::buildSystemMenu()
     addCommand(file, this, QStringLiteral("&Quit"), "application-exit",
                QKeySequence(QStringLiteral("Ctrl+Q")), [] { aud_quit(); });
 
+    QMenu * playback = m_systemMenu->addMenu(QStringLiteral("&Playback"));
+    addCommand(playback, this, QStringLiteral("&Play"), "media-playback-start",
+               QKeySequence(QStringLiteral("Ctrl+Return")),
+               [] { aud_drct_play(); });
+    addCommand(playback, this, QStringLiteral("Paus&e"), "media-playback-pause",
+               QKeySequence(QStringLiteral("Ctrl+,")),
+               [] { aud_drct_pause(); });
+    m_playPauseAction =
+        addCommand(playback, this, QStringLiteral("Play / &Pause"), nullptr,
+                   QKeySequence(), [this] { m_bridge.playPause(); });
+    m_playPauseAction->setCheckable(true);
+    m_stopAction =
+        addCommand(playback, this, QStringLiteral("&Stop"),
+                   "media-playback-stop", QKeySequence(QStringLiteral("Ctrl+.")),
+                   [this] { m_bridge.stopPlayback(); });
+    playback->addSeparator();
+    addCommand(playback, this, QStringLiteral("Pre&vious"),
+               "media-skip-backward", QKeySequence(QStringLiteral("Alt+Up")),
+               [this] { m_bridge.previous(); });
+    addCommand(playback, this, QStringLiteral("&Next"), "media-skip-forward",
+               QKeySequence(QStringLiteral("Alt+Down")),
+               [this] { m_bridge.next(); });
+    addCommand(playback, this, QStringLiteral("Previous &Album"), nullptr,
+               QKeySequence(), [] { aud_drct_pl_prev_album(); });
+    addCommand(playback, this, QStringLiteral("Next A&lbum"), nullptr,
+               QKeySequence(), [] { aud_drct_pl_next_album(); });
+    playback->addSeparator();
+    addConfigToggle(playback, this, kRepeatItem);
+    addConfigToggle(playback, this, kShuffleItem);
+    addConfigToggle(playback, this, kAlbumShuffleItem);
+    addConfigToggle(playback, this, kNoAdvanceItem);
+    addConfigToggle(playback, this, kStopAfterItem);
+    playback->addSeparator();
+    addCommand(playback, this, QStringLiteral("Song &Info ..."),
+               "dialog-information", QKeySequence(QStringLiteral("Ctrl+I")),
+               [] { audqt::infowin_show_current(); });
+
+    QMenu * view = m_systemMenu->addMenu(QStringLiteral("&View"));
+    m_watchLogAction = addToggle(
+        view, this, QStringLiteral("&Watch Log"), "view-list-details",
+        QKeySequence(), m_watchDock && !m_watchDock->isHidden(),
+        [this](bool on) { setWatchLogVisible(on); });
+    addCommand(view, this, QStringLiteral("&Visualizations ..."),
+               "preferences-system", QKeySequence(),
+               [] { audqt::prefswin_show_plugin_page(PluginType::Vis); });
+
+    QMenu * settings = m_systemMenu->addMenu(QStringLiteral("&Settings"));
+    addCommand(settings, this, QStringLiteral("&Audacious Settings ..."),
+               nullptr, QKeySequence(), [] { audqt::prefswin_show(); });
+    addCommand(settings, this, QStringLiteral("&Audio Settings ..."), nullptr,
+               QKeySequence(), [] {
+                   audqt::prefswin_show_plugin_page(PluginType::Output);
+               });
+    addCommand(settings, this, QStringLiteral("&Effects ..."), nullptr,
+               QKeySequence(), [] {
+                   audqt::prefswin_show_plugin_page(PluginType::Effect);
+               });
+    addCommand(settings, this, QStringLiteral("&Plugins ..."), nullptr,
+               QKeySequence(), [] {
+                   audqt::prefswin_show_plugin_page(PluginType::General);
+               });
+
+    QMenu * plugins = m_systemMenu->addMenu(QStringLiteral("&Plugins"));
+    auto * shared = new QAction(QStringLiteral("Plugin &Commands"), this);
+    shared->setMenu(audqt::menu_get_by_id(AudMenuID::Main));
+    plugins->addAction(shared);
+
     QMenu * help = m_systemMenu->addMenu(QStringLiteral("&Help"));
     addCommand(help, this, QStringLiteral("&About ..."), nullptr,
                QKeySequence(), [] { audqt::aboutwindow_show(); });
@@ -629,6 +723,35 @@ void MainWindow::buildSystemMenu()
                QKeySequence(), [] { audqt::log_inspector_show(); });
 
     m_systemButton->setMenu(m_systemMenu);
+}
+
+void MainWindow::refreshShellState()
+{
+    if (m_shuttingDown)
+        return;
+
+    const TrackSnapshot s = m_bridge.snapshot();
+
+    if (m_playPauseAction)
+    {
+        const bool active = s.playing && !s.paused;
+        const QSignalBlocker blocker(m_playPauseAction);
+        m_playPauseAction->setText(active ? QStringLiteral("&Pause")
+                                          : QStringLiteral("&Play"));
+        m_playPauseAction->setChecked(active);
+        m_playPauseAction->setIcon(QIcon::fromTheme(
+            active ? QStringLiteral("media-playback-pause")
+                   : QStringLiteral("media-playback-start")));
+    }
+
+    if (m_stopAction)
+        m_stopAction->setEnabled(s.playing);
+
+    if (m_watchLogAction)
+    {
+        const QSignalBlocker blocker(m_watchLogAction);
+        m_watchLogAction->setChecked(m_watchDock && !m_watchDock->isHidden());
+    }
 }
 
 void MainWindow::restoreSettings()
@@ -661,8 +784,9 @@ void MainWindow::restoreSettings()
     if (m_logButton)
     {
         const QSignalBlocker blocker(m_logButton);
-        m_logButton->setChecked(m_watchDock && m_watchDock->isVisible());
+        m_logButton->setChecked(m_watchDock && !m_watchDock->isHidden());
     }
+    refreshShellState();
 }
 
 void MainWindow::saveSettings()
@@ -692,10 +816,12 @@ void MainWindow::setWatchLogVisible(bool visible)
         resizeDocks({m_watchDock}, {300}, Qt::Vertical);
         if (m_watchLog)
             m_watchLog->refreshNow();
+        refreshShellState();
     }
     else
     {
         m_watchDock->hide();
+        refreshShellState();
     }
 }
 
@@ -777,6 +903,8 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
                                              : QStringLiteral("Play"));
 
     m_stop->setEnabled(snapshot.playing);
+
+    refreshShellState();
 }
 
 void MainWindow::refreshPosition(int timeMs, int lengthMs)

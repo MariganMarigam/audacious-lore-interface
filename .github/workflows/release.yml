@@ -1,0 +1,39 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach (for example v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag }}
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkg-config qt6-base-dev audacious-dev dpkg-dev python3
+
+      - name: Build .deb and compatibility metadata
+        run: |
+          VERSION="${{ github.event.inputs.tag }}" ./scripts/build-deb.sh
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          files: |
+            build/audacious-lore-interface_*.deb
+            build/loreui.so
+            build/compat.json
+            build/sha256sums.txt

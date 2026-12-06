@@ -1,45 +1,91 @@
 # Audacious Lore Interface
 
-A lightweight, lore-driven Qt interface plugin for Audacious.
+A lightweight, lore-driven Qt interface plugin for Audacious. The first theme is **Deep-Sea Station**: the player becomes a hydrophone console on the abyssal research station *Leviathan*.
 
-The first theme is **Deep-Sea Station**: the player becomes a hydrophone console on the abyssal research station *Leviathan*. Tracks are signals, the playlist is a watch log, the spectrum is a sonar, and the album art sits behind a porthole.
+## Features
 
-## Status
+- Resizable station shell: 760x340 default, 550x300 minimum.
+- Transport, seek, volume, mute, repeat and shuffle.
+- Watch Log playlist dock: tabs, search, current-track auto-focus, new/rename/delete/add/remove/save.
+- Radial spectrum in the sonar; waveform and album art in the porthole.
+- Blurred album-art backdrop and marquee track labels.
+- Stock Audacious dialogs: Settings, Equalizer, File, Jump to Song, About, Plugins.
+- Neon/abyss palette, system font and icon theme.
+- Safe on ABI changes: the plugin is skipped and Audacious falls back to the stock Qt UI.
 
-Pre-alpha. Feasibility and design are done. The build spike is next. There is no usable plugin yet.
+## Compatibility
 
-## Why a plugin
+| Plugin | Audacious | ABI | Qt | Ubuntu |
+|---|---|---|---|---|
+| 0.1.x | 4.5.1 | 48 | 6.10 | 26.04 |
 
-- The stock Qt UI has no theme API. It ships two themes, Native and Dark, both compiled into the binary.
-- Winamp skins are pixel-fixed at 275x116, drop alpha, and cannot adapt to system fonts.
-- This project is an out-of-tree `IfacePlugin`. It runs in-process, stays small, follows the system palette, font and icon theme, and gives full layout freedom.
-
-## Targets
-
-| Item | Target |
-|---|---|
-| Player | Audacious 4.5.1 (Ubuntu 26.04) |
-| Plugin ABI | 48 |
-| Toolkit | Qt 6.10 Widgets, C++17 |
-| Session | Wayland first, X11 compatible |
-| UI language | English, Cyrillic metadata supported |
-| Weight | Under 1 MB total |
-
-## Layout
-
-- Main window around 1100x340.
-- Porthole album art, sonar spectrum, ballast volume.
-- Separate playlist window that moves with the main window.
+The plugin is an out-of-tree `IfacePlugin`. It replaces only the main window. The Audacious core, playlists, equalizer, effects, visualization plugins, MPRIS, hotkeys and tray plugins keep working.
 
 ## Install
 
-Planned: a `.deb` that installs `loreui.so` into the Audacious plugin directory and appears in Settings, Appearance, Interface. Details in `docs/install-and-updates.md`.
+Download the `.deb` from the latest release and install it:
 
-## Documentation
+```bash
+sudo apt install ./audacious-lore-interface_0.1.0_amd64.deb
+```
 
-- `docs/concept.ru.md`: art direction, lore and plan.
-- `docs/feasibility.md`: technical feasibility brief.
-- `docs/install-and-updates.md`: install, update and compatibility strategy.
+Or use the installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MariganMarigam/audacious-lore-interface/main/scripts/install.sh | sudo bash
+```
+
+Then open Audacious and select:
+
+```
+Settings -> Appearance -> Interface -> Lore Interface
+```
+
+## Update
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MariganMarigam/audacious-lore-interface/main/scripts/update.sh | sudo bash
+```
+
+The updater reads the latest release, checks the target Audacious version and ABI, and installs the matching `.deb`.
+
+If a future Audacious release changes the plugin ABI, the old plugin is skipped and Audacious falls back to the stock Qt UI. Install a new plugin build for the new ABI. See `docs/RELEASE.md`.
+
+## Uninstall
+
+```bash
+sudo apt remove audacious-lore-interface
+```
+
+The plugin does not patch Audacious. Uninstalling one package restores the stock interface.
+
+## Build from source
+
+Requirements: Ubuntu 26.04 or newer, `g++`, `pkg-config`, `qt6-base-dev`, `audacious-dev`, `dpkg-dev`.
+
+```bash
+./scripts/build-local.sh          # builds build/loreui.so
+VERSION=0.1.0 ./scripts/build-deb.sh
+```
+
+During local development the script can use the extracted 4.5.1 headers under `.research-cache/debs/x`. CI uses the system `audacious-dev`.
+
+## Repository layout
+
+```
+src/                 plugin sources
+scripts/             build, install, update, uninstall
+docs/                concept, feasibility, release process
+build/               local build output (gitignored)
+```
+
+## Update policy
+
+- Plugin versions are semantic. Each release states the supported Audacious version and ABI.
+- The `.deb` has no upper bound on Audacious, so a system update is never blocked.
+- A mismatch is safe: Audacious refuses the plugin and uses the stock Qt UI.
+- New Audacious series require a rebuild; `compat.json` and `update.sh` make that explicit.
+- A fully automatic apt repository is a later step; see `docs/RELEASE.md`.
 
 ## License
 

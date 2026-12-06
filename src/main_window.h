@@ -36,12 +36,16 @@ private:
     void refreshTrack(const TrackSnapshot & snapshot);
     void refreshState(const TrackSnapshot & snapshot);
     void refreshPosition(int timeMs, int lengthMs);
+    void refreshVolume(int volume, bool muted);
     void onSeekPressed();
     void onSeekReleased();
     void onSeekMoved(int value);
+    void onVolumeChanged(int value);
+    void onMuteClicked();
 
     bool m_dragActive = false;
     int m_dragEntry = -1;
+    bool m_updatingVolume = false;
 
     PlayerBridge m_bridge;   // first data member; value member, never parented
 

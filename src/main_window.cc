@@ -309,6 +309,13 @@ MainWindow::MainWindow(QWidget * parent)
     m_volumeLabel->setFixedWidth(34);
     m_volumeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
+    m_volume->setRange(0, 100);
+    m_volume->setPageStep(5);
+    m_volume->setSingleStep(1);
+    m_volume->setFixedWidth(110);
+    m_volume->setToolTip(QStringLiteral("Volume"));
+    m_mute->setAccessibleName(QStringLiteral("Mute or unmute"));
+
     volumeLayout->addWidget(m_mute);
     volumeLayout->addWidget(m_volume);
     volumeLayout->addWidget(m_volumeLabel);
@@ -341,7 +348,7 @@ MainWindow::MainWindow(QWidget * parent)
         [this](const TrackSnapshot & s) { refreshTrack(s); },
         [this](const TrackSnapshot & s) { refreshState(s); },
         [this](int time, int length) { refreshPosition(time, length); },
-        {});
+        [this](int volume, bool muted) { refreshVolume(volume, muted); });
     m_bridge.refreshNow();
 
     connect(m_prev, &QToolButton::clicked, this,
@@ -358,6 +365,12 @@ MainWindow::MainWindow(QWidget * parent)
     connect(m_seek, &QSlider::sliderMoved, this, &MainWindow::onSeekMoved);
     connect(m_seek, &QSlider::sliderReleased, this,
             &MainWindow::onSeekReleased);
+
+    connect(m_volume, &QSlider::valueChanged, this,
+            &MainWindow::onVolumeChanged);
+    connect(m_mute, &QToolButton::clicked, this, &MainWindow::onMuteClicked);
+    connect(m_volume, &QSlider::sliderReleased, this,
+            [this] { m_bridge.refreshNow(); });
 
     setStyleSheet(theme.styleSheet());
 }
@@ -454,6 +467,39 @@ void MainWindow::onSeekReleased()
 
     m_dragEntry = -1;
 }
+
+void MainWindow::refreshVolume(int volume, bool muted)
+{
+    m_updatingVolume = true;
+
+    if (!m_volume->isSliderDown())
+        m_volume->setValue(volume);
+    m_volumeLabel->setText(QString::number(volume) + QStringLiteral("%"));
+
+    setThemedIcon(m_mute,
+                  muted || volume == 0
+                      ? "audio-volume-muted"
+                      : volume < 34
+                            ? "audio-volume-low"
+                            : volume < 67 ? "audio-volume-medium"
+                                          : "audio-volume-high",
+                  QStringLiteral("VOL"));
+    m_mute->setToolTip(muted ? QStringLiteral("Unmute")
+                             : QStringLiteral("Mute"));
+
+    m_updatingVolume = false;
+}
+
+void MainWindow::onVolumeChanged(int value)
+{
+    if (m_updatingVolume)
+        return;
+
+    m_bridge.setVolume(value);
+    m_volumeLabel->setText(QString::number(value) + QStringLiteral("%"));
+}
+
+void MainWindow::onMuteClicked() { m_bridge.toggleMute(); }
 
 void MainWindow::closeEvent(QCloseEvent * event)
 {

@@ -8,6 +8,7 @@
 
 #include "station_widgets.h"
 #include "theme.h"
+#include "watch_log.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -167,11 +168,11 @@ MainWindow::MainWindow(QWidget * parent)
                              QDockWidget::DockWidgetFloatable);
     addDockWidget(Qt::BottomDockWidgetArea, m_watchDock);
 
-    m_logPane = new QWidget(m_watchDock);
-    m_logPane->setMinimumHeight(120);
-    auto * logLayout = new QVBoxLayout(m_logPane);
-    logLayout->addWidget(new QLabel(QStringLiteral("WATCH LOG"), m_logPane));
-    m_watchDock->setWidget(m_logPane);
+    m_watchLog = new WatchLogWidget(theme, m_watchDock);
+    m_watchLog->setOnSelectionChanged([this] { m_bridge.refreshNow(); });
+    m_watchLog->setOnCloseRequested([this] { setWatchLogVisible(false); });
+    m_watchLog->setMinimumHeight(120);
+    m_watchDock->setWidget(m_watchLog);
     m_watchDock->hide();
 
     auto * root = new QVBoxLayout(m_station);
@@ -441,6 +442,8 @@ void MainWindow::setWatchLogVisible(bool visible)
         if (height() < 300 + 120)
             resize(width(), 420);
         resizeDocks({m_watchDock}, {300}, Qt::Vertical);
+        if (m_watchLog)
+            m_watchLog->refreshNow();
     }
     else
     {

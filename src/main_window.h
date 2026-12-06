@@ -23,6 +23,7 @@ class ElidedLabel;
 class StationSurface;
 class PortholeWidget;
 class SonarWidget;
+class WatchLogWidget;
 
 class MainWindow final : public QMainWindow
 {
@@ -79,7 +80,7 @@ private:
     PortholeWidget * m_porthole = nullptr;
     SonarWidget * m_sonar = nullptr;
     QToolButton * m_logButton = nullptr;
-    QWidget * m_logPane = nullptr;      // placeholder, replaced in Step 4
+    WatchLogWidget * m_watchLog = nullptr;
     int m_visualSide = 0;
 };
 

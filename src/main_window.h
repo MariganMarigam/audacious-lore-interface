@@ -28,6 +28,7 @@ class ElidedLabel;
 class StationSurface;
 class PortholeWidget;
 class SonarWidget;
+class StatusIndicator;
 class WatchLogWidget;
 
 class MainWindow final : public QMainWindow, public audqt::DockHost
@@ -77,7 +78,7 @@ private:
     int m_dragEntry = -1;
     bool m_updatingVolume = false;
 
-    QLabel * m_status = nullptr;
+    StatusIndicator * m_status = nullptr;
     ElidedLabel * m_title = nullptr;
     ElidedLabel * m_artist = nullptr;
     QToolButton * m_prev = nullptr;

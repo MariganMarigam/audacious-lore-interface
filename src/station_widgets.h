@@ -82,7 +82,7 @@ protected:
 
 private:
     void applyVis();
-    static constexpr int kBands = 32;
+    static constexpr int kBands = 64;
     Theme m_theme;
     float m_xscale[kBands + 1]{};
     float m_levels[kBands]{};

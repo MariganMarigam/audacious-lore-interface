@@ -60,7 +60,7 @@ fi
 
 # QStringLiteral stores UTF-16LE; check user-visible console strings.
 strings -el build/loreui.so > build/strings16.txt
-grep -q 'PLAYLIST' build/strings16.txt
+grep -q 'Show or hide the playlist' build/strings16.txt
 grep -q 'PLAYING' build/strings16.txt
 grep -q 'RENAME' build/strings16.txt
 grep -q 'Save playlist' build/strings16.txt

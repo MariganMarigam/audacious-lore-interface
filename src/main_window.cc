@@ -89,6 +89,125 @@ private:
     QString m_full;
 };
 
+class StatusIndicator final : public QWidget
+{
+public:
+    enum class State { Standby, Playing, Paused, Loading };
+
+    explicit StatusIndicator(const Theme & theme, QWidget * parent = nullptr)
+        : QWidget(parent), m_theme(theme)
+    {
+        setFixedSize(18, 18);
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        setAutoFillBackground(false);
+        m_timer = new QTimer(this);
+        m_timer->setInterval(80);
+        QObject::connect(m_timer, &QTimer::timeout, this, [this] {
+            m_angle = (m_angle + 30) % 360;
+            update();
+        });
+        setState(State::Standby);
+    }
+
+    void setState(State state)
+    {
+        m_state = state;
+        if (state == State::Loading)
+            m_timer->start();
+        else
+            m_timer->stop();
+        update();
+        updateAccessibility();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF box = rect();
+        const QPointF c = box.center();
+        const qreal r = qMin(box.width(), box.height()) / 2.0 - 2.5;
+
+        switch (m_state)
+        {
+        case State::Playing:
+        {
+            p.setPen(Qt::NoPen);
+            p.setBrush(m_theme.teal);
+            QPolygonF triangle;
+            triangle << QPointF(c.x() - r * 0.55, c.y() - r * 0.80)
+                     << QPointF(c.x() - r * 0.55, c.y() + r * 0.80)
+                     << QPointF(c.x() + r * 0.85, c.y());
+            p.drawPolygon(triangle);
+            break;
+        }
+        case State::Paused:
+        {
+            p.setPen(Qt::NoPen);
+            p.setBrush(m_theme.teal);
+            const qreal barWidth = r * 0.42;
+            const qreal barHeight = r * 1.55;
+            const qreal gap = r * 0.35;
+            p.drawRoundedRect(
+                QRectF(c.x() - gap - barWidth, c.y() - barHeight / 2,
+                       barWidth, barHeight),
+                barWidth * 0.4, barWidth * 0.4);
+            p.drawRoundedRect(
+                QRectF(c.x() + gap, c.y() - barHeight / 2, barWidth, barHeight),
+                barWidth * 0.4, barWidth * 0.4);
+            break;
+        }
+        case State::Loading:
+        {
+            p.setBrush(Qt::NoBrush);
+            QColor ring = m_theme.teal;
+            ring.setAlpha(55);
+            p.setPen(QPen(ring, 1));
+            p.drawEllipse(c, r, r);
+            p.setPen(QPen(m_theme.teal, 2.0, Qt::SolidLine, Qt::RoundCap));
+            p.drawArc(QRectF(c.x() - r, c.y() - r, r * 2, r * 2),
+                      m_angle * 16, 90 * 16);
+            break;
+        }
+        case State::Standby:
+        default:
+        {
+            QColor dim = m_theme.muted;
+            dim.setAlpha(150);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(dim, 1.5));
+            p.drawEllipse(c, r * 0.78, r * 0.78);
+            p.setPen(Qt::NoPen);
+            p.setBrush(dim);
+            p.drawEllipse(c, r * 0.30, r * 0.30);
+            break;
+        }
+        }
+    }
+
+private:
+    void updateAccessibility()
+    {
+        QString name;
+        switch (m_state)
+        {
+        case State::Playing: name = QStringLiteral("PLAYING"); break;
+        case State::Paused:  name = QStringLiteral("PAUSED");  break;
+        case State::Loading: name = QStringLiteral("LOADING"); break;
+        case State::Standby:
+        default:             name = QStringLiteral("STANDBY"); break;
+        }
+        setAccessibleName(name);
+        setToolTip(name);
+    }
+
+    Theme m_theme;
+    State m_state = State::Standby;
+    int m_angle = 0;
+    QTimer * m_timer = nullptr;
+};
+
 static void setThemedIcon(QToolButton * button, const char * iconName,
                           const QString & fallbackText)
 {
@@ -316,14 +435,13 @@ MainWindow::MainWindow(QWidget * parent)
         new QLabel(QStringLiteral("LEVIATHAN // DECK 01"), topBar);
     stationMark->setObjectName(QStringLiteral("stationMark"));
 
-    m_status = new QLabel(QStringLiteral("STANDBY"), topBar);
-    m_status->setObjectName(QStringLiteral("statusLabel"));
+    m_status = new StatusIndicator(theme, topBar);
 
     m_logButton = new QToolButton(topBar);
     m_logButton->setObjectName(QStringLiteral("logButton"));
-    m_logButton->setText(QStringLiteral("PLAYLIST"));
+    m_logButton->setText(QStringLiteral("PL"));
     m_logButton->setCheckable(true);
-    m_logButton->setFixedSize(76, 22);
+    m_logButton->setFixedSize(48, 22);
     m_logButton->setAccessibleName(QStringLiteral("Show or hide the playlist"));
     m_logButton->setToolTip(QStringLiteral("Show or hide the playlist"));
 
@@ -529,7 +647,6 @@ MainWindow::MainWindow(QWidget * parent)
         label->setFont(headerFont);
     };
     applyHeaderFont(stationMark);
-    applyHeaderFont(m_status);
     applyHeaderFont(m_deckLabel);
 
     auto * seekStyle = new SeekProxyStyle;
@@ -987,16 +1104,16 @@ void MainWindow::refreshTrack(const TrackSnapshot & snapshot)
 
 void MainWindow::refreshState(const TrackSnapshot & snapshot)
 {
-    QString status;
+    StatusIndicator::State state = StatusIndicator::State::Standby;
     if (!snapshot.playing)
-        status = QStringLiteral("STANDBY");
+        state = StatusIndicator::State::Standby;
     else if (snapshot.paused)
-        status = QStringLiteral("PAUSED");
+        state = StatusIndicator::State::Paused;
     else if (!snapshot.ready)
-        status = QStringLiteral("LOADING");
+        state = StatusIndicator::State::Loading;
     else
-        status = QStringLiteral("PLAYING");
-    m_status->setText(status);
+        state = StatusIndicator::State::Playing;
+    m_status->setState(state);
 
     if (m_porthole)
         m_porthole->setPlaying(snapshot.playing && !snapshot.paused);

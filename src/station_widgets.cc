@@ -399,7 +399,7 @@ void SonarWidget::paintEvent(QPaintEvent *)
         const qreal r0 = radius * 0.28;
         for (int k = 0; k < kDrawBars; ++k)
         {
-            const int band = k < kBands ? k : (kDrawBars - 1 - k);
+            const int band = k;
             const qreal level = std::clamp(m_levels[band], 0.f, 40.f) / 40.0;
             const qreal peak = std::clamp(m_peaks[band], 0.f, 40.f) / 40.0;
             const qreal angle = -1.5707963 + 6.2831853 * (k + 0.5) / kDrawBars;

@@ -231,6 +231,7 @@ void WatchLogWidget::setOnCloseRequested(std::function<void()> callback)
 void WatchLogWidget::showEvent(QShowEvent * event)
 {
     QWidget::showEvent(event);
+    m_forceFocus = true;
     refreshNow();
 }
 
@@ -282,6 +283,45 @@ void WatchLogWidget::refreshNow()
             m_syncingSelection = false;
         }
     }
+
+    focusCurrentEntry(m_forceFocus);
+    m_forceFocus = false;
+}
+
+void WatchLogWidget::focusCurrentEntry(bool force)
+{
+    if (!isVisible() || !m_view->selectionModel())
+        return;
+    Playlist p = m_model->playlist();
+    if (!p.exists())
+        return;
+
+    int row = -1;
+    if (p == Playlist::playing_playlist() && aud_drct_get_playing())
+        row = p.get_position();
+    if (row < 0)
+        row = p.get_focus();
+    if (row < 0)
+        row = p.get_position();
+    if (row < 0 || row >= p.n_entries())
+        return;
+
+    const QModelIndex proxy = m_proxy->mapFromSource(m_model->index(row, 0));
+    if (!proxy.isValid())
+        return; // filtered out by search: leave the view untouched
+
+    const int key = p.index() * 100000 + row;
+    const bool lost = !m_view->currentIndex().isValid();
+    if (!force && !lost && key == m_lastFocusKey)
+        return;
+    m_lastFocusKey = key;
+
+    m_syncingSelection = true;
+    m_view->setCurrentIndex(proxy);
+    m_view->selectionModel()->select(
+        proxy, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    m_syncingSelection = false;
+    m_view->scrollTo(proxy, QAbstractItemView::PositionAtCenter);
 }
 
 void WatchLogWidget::syncTabs()
@@ -353,6 +393,7 @@ void WatchLogWidget::showPlaylist(int index)
     m_model->setPlaylist(p);
     updateFooter();
     updateEmptyState();
+    focusCurrentEntry(true);
 }
 
 QString WatchLogWidget::tabTitle(int index) const

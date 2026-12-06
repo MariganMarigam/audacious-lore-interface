@@ -62,6 +62,7 @@ private:
     void onAddFiles();
     void onRemoveSelected();
     void onSavePlaylist();
+    void focusCurrentEntry(bool force);
     QString tabTitle(int index) const;
     int currentRow() const;
 
@@ -84,6 +85,8 @@ private:
     bool m_tabsUpdating = false;
     bool m_syncingSelection = false;
     bool m_ready = false;
+    int m_lastFocusKey = -1;
+    bool m_forceFocus = false;
     Theme m_theme;
 
     HookReceiver<WatchLogWidget> m_hUpdate;

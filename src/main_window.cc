@@ -20,6 +20,7 @@
 #include <QGuiApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHideEvent>
 #include <QIcon>
 #include <QKeySequence>
 #include <QLabel>
@@ -61,32 +62,113 @@ public:
         setTextFormat(Qt::PlainText);
         setMinimumWidth(0);
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        m_timer = new QTimer(this);
+        m_timer->setInterval(30);
+        connect(m_timer, &QTimer::timeout, this, [this] { tick(); });
     }
 
     void setFullText(const QString & text)
     {
         m_full = text;
         setToolTip(text);
-        updateElided();
+        m_offset = 0;
+        m_dir = 1;
+        m_pause = 0;
+        updateMarquee();
+        update();
     }
 
     QString fullText() const { return m_full; }
 
 protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_full.isEmpty())
+            return;
+        QPainter painter(this);
+        painter.setFont(font());
+        painter.setPen(palette().color(QPalette::WindowText));
+        painter.setClipRect(contentsRect());
+        const QRect r(contentsRect().left() - m_offset, contentsRect().top(),
+                      m_textW, contentsRect().height());
+        painter.drawText(r, Qt::AlignLeft | Qt::AlignVCenter, m_full);
+    }
+
     void resizeEvent(QResizeEvent * event) override
     {
-        updateElided();
+        updateMarquee();
         QLabel::resizeEvent(event);
     }
 
-private:
-    void updateElided()
+    void showEvent(QShowEvent * event) override
     {
-        QLabel::setText(fontMetrics().elidedText(
-            m_full, Qt::ElideRight, contentsRect().width()));
+        updateMarquee();
+        QLabel::showEvent(event);
+    }
+
+    void hideEvent(QHideEvent * event) override
+    {
+        m_timer->stop();
+        m_offset = 0;
+        m_dir = 1;
+        m_pause = 0;
+        QLabel::hideEvent(event);
+    }
+
+    void changeEvent(QEvent * event) override
+    {
+        if (event->type() == QEvent::FontChange
+            || event->type() == QEvent::StyleChange)
+            updateMarquee();
+        QLabel::changeEvent(event);
+    }
+
+private:
+    void updateMarquee()
+    {
+        m_textW = fontMetrics().horizontalAdvance(m_full);
+        m_maxOffset = std::max(0, m_textW - contentsRect().width());
+        if (m_maxOffset <= 0 || !isVisible())
+        {
+            m_timer->stop();
+            m_offset = 0;
+        }
+        else if (!m_timer->isActive())
+        {
+            m_timer->start();
+        }
+    }
+
+    void tick()
+    {
+        if (m_pause > 0)
+        {
+            --m_pause;
+            return;
+        }
+        m_offset += m_dir;
+        if (m_offset >= m_maxOffset)
+        {
+            m_offset = m_maxOffset;
+            m_dir = -1;
+            m_pause = 30;
+        }
+        else if (m_offset <= 0)
+        {
+            m_offset = 0;
+            m_dir = 1;
+            m_pause = 30;
+        }
+        update();
     }
 
     QString m_full;
+    QTimer * m_timer = nullptr;
+    int m_offset = 0;
+    int m_dir = 1;
+    int m_pause = 0;
+    int m_textW = 0;
+    int m_maxOffset = 0;
 };
 
 class StatusIndicator final : public QWidget

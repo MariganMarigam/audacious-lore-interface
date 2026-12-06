@@ -467,12 +467,4 @@ void SonarWidget::paintEvent(QPaintEvent *)
     p.setPen(Qt::NoPen);
     p.setBrush(m_theme.teal);
     p.drawEllipse(center, 3.0, 3.0);
-
-    QFont labelFont = font();
-    labelFont.setPointSize(7);
-    labelFont.setCapitalization(QFont::AllUppercase);
-    p.setFont(labelFont);
-    p.setPen(m_theme.muted);
-    p.drawText(rect().adjusted(8, 0, -8, -4),
-               Qt::AlignLeft | Qt::AlignBottom, QStringLiteral("SONAR"));
 }

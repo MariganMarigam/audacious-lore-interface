@@ -1,20 +1,19 @@
 /*
- * loreui.cc - minimal build-spike interface plugin for Audacious
+ * loreui.cc - Lore interface plugin for Audacious
  * Copyright 2026 MariganMarigam and contributors
  * SPDX-License-Identifier: MIT
  */
 
 #include <QApplication>
-#include <QLabel>
-#include <QMainWindow>
 #include <QPointer>
 
 #include <libaudcore/i18n.h>
 #include <libaudcore/plugin.h>
+#include <libaudcore/runtime.h>
 #include <libaudqt/iface.h>
 #include <libaudqt/libaudqt.h>
 
-static QPointer<QMainWindow> lore_window;
+#include "main_window.h"
 
 class LoreUI : public audqt::QtIfacePlugin
 {
@@ -29,20 +28,16 @@ public:
     {
         audqt::init();
 
-        lore_window = new QMainWindow;
-        lore_window->setWindowTitle(QStringLiteral("Lore Interface"));
-        auto * label = new QLabel(
-            QStringLiteral("Deep-Sea Station\nLore Interface build spike"),
-            lore_window);
-        label->setAlignment(Qt::AlignCenter);
-        lore_window->setCentralWidget(label);
-        lore_window->resize(1100, 340);
+        if (m_window)
+            delete m_window;
+
+        m_window = new MainWindow;
         return true;
     }
 
     void cleanup() override
     {
-        delete lore_window;
+        delete m_window;
         audqt::cleanup();
     }
 
@@ -50,24 +45,39 @@ public:
 
     void show(bool show) override
     {
-        if (!lore_window)
+        if (!m_window)
             return;
 
-        lore_window->setVisible(show);
+        m_window->setVisible(show);
 
         if (show)
         {
-            lore_window->activateWindow();
-            lore_window->raise();
+            m_window->startLiveUpdates();
+            m_window->activateWindow();
+            m_window->raise();
+        }
+        else
+        {
+            m_window->stopLiveUpdates();
         }
     }
 
     void quit() override
     {
-        QObject::connect(lore_window.data(), &QObject::destroyed,
+        if (!m_window)
+        {
+            QApplication::quit();
+            return;
+        }
+
+        m_window->stopLiveUpdates();
+        QObject::connect(m_window.data(), &QObject::destroyed,
                          &QApplication::quit);
-        lore_window->deleteLater();
+        m_window->deleteLater();
     }
+
+private:
+    QPointer<MainWindow> m_window;
 };
 
 EXPORT LoreUI aud_plugin_instance;

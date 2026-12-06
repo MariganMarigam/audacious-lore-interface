@@ -13,7 +13,13 @@ audacious = dependency('audacious')
 audqt = declare_dependency(link_args: ['-laudqt'])
 
 shared_module('loreui',
-  'src/loreui.cc',
+  files(
+    'src/loreui.cc',
+    'src/main_window.cc',
+    'src/player_bridge.cc',
+    'src/theme.cc',
+    'src/station_widgets.cc',
+  ),
   name_prefix: '',
   dependencies: [qt6, audacious, audqt],
   install: true,

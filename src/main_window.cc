@@ -1,0 +1,347 @@
+/*
+ * main_window.cc - main window for the Lore Audacious interface
+ * Copyright 2026 MariganMarigam and contributors
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "main_window.h"
+
+#include "station_widgets.h"
+#include "theme.h"
+
+#include <QApplication>
+#include <QCloseEvent>
+#include <QFont>
+#include <QFontMetrics>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QPainter>
+#include <QPixmap>
+#include <QPolygon>
+#include <QProxyStyle>
+#include <QSlider>
+#include <QStyle>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <algorithm>
+
+#include <libaudcore/audstrings.h>
+#include <libaudcore/runtime.h>
+#include <libaudqt/libaudqt.h>
+
+class ElidedLabel final : public QLabel
+{
+public:
+    explicit ElidedLabel(QWidget * parent = nullptr) : QLabel(parent)
+    {
+        setTextFormat(Qt::PlainText);
+        setMinimumWidth(0);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
+
+    void setFullText(const QString & text)
+    {
+        m_full = text;
+        setToolTip(text);
+        updateElided();
+    }
+
+    QString fullText() const { return m_full; }
+
+protected:
+    void resizeEvent(QResizeEvent * event) override
+    {
+        updateElided();
+        QLabel::resizeEvent(event);
+    }
+
+private:
+    void updateElided()
+    {
+        QLabel::setText(fontMetrics().elidedText(
+            m_full, Qt::ElideRight, contentsRect().width()));
+    }
+
+    QString m_full;
+};
+
+static void setThemedIcon(QToolButton * button, const char * iconName,
+                          const QString & fallbackText)
+{
+    const QIcon icon = QIcon::fromTheme(QString::fromLatin1(iconName));
+    if (icon.isNull())
+    {
+        button->setIcon(QIcon());
+        button->setText(fallbackText);
+    }
+    else
+    {
+        button->setText(QString());
+        button->setIcon(icon);
+    }
+}
+
+static QIcon makePlayPauseIcon(bool showPause, const QColor & glyphColor,
+                               qreal dpr)
+{
+    const int deviceSize = qRound(22 * dpr);
+    QPixmap pixmap(deviceSize, deviceSize);
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.scale(dpr, dpr);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(glyphColor);
+
+    if (showPause)
+    {
+        painter.drawRect(QRectF(0.32 * 22, 0.22 * 22, 0.12 * 22, 0.56 * 22));
+        painter.drawRect(QRectF(0.56 * 22, 0.22 * 22, 0.12 * 22, 0.56 * 22));
+    }
+    else
+    {
+        QPolygonF triangle;
+        triangle << QPointF(0.30 * 22, 0.15 * 22)
+                 << QPointF(0.80 * 22, 0.50 * 22)
+                 << QPointF(0.30 * 22, 0.85 * 22);
+        painter.drawPolygon(triangle);
+    }
+
+    return QIcon(pixmap);
+}
+
+class SeekProxyStyle : public QProxyStyle
+{
+public:
+    SeekProxyStyle()
+    {
+        audqt::setup_proxy_style(this);
+    }
+
+    int styleHint(StyleHint hint, const QStyleOption * option = nullptr,
+                  const QWidget * widget = nullptr,
+                  QStyleHintReturn * returnData = nullptr) const override
+    {
+        if (hint == QStyle::SH_Slider_AbsoluteSetButtons)
+            return QProxyStyle::styleHint(hint, option, widget, returnData) |
+                   Qt::LeftButton;
+        return QProxyStyle::styleHint(hint, option, widget, returnData);
+    }
+};
+
+MainWindow::MainWindow(QWidget * parent)
+    : QMainWindow(parent)
+{
+    const Theme theme = Theme::fromSystem();
+
+    setWindowTitle(QStringLiteral("Lore Interface"));
+    setFixedSize(1100, 340);
+
+    auto * surface = new StationSurface(theme, this);
+    setCentralWidget(surface);
+
+    auto * root = new QVBoxLayout(surface);
+    root->setContentsMargins(18, 14, 18, 12);
+    root->setSpacing(8);
+
+    auto * topBar = new QWidget(surface);
+    topBar->setFixedHeight(26);
+    auto * topLayout = new QHBoxLayout(topBar);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->setSpacing(8);
+
+    auto * stationMark =
+        new QLabel(QStringLiteral("LEVIATHAN // DECK 01"), topBar);
+    stationMark->setObjectName(QStringLiteral("stationMark"));
+
+    m_status = new QLabel(QStringLiteral("STANDBY"), topBar);
+    m_status->setObjectName(QStringLiteral("statusLabel"));
+
+    topLayout->addWidget(stationMark);
+    topLayout->addStretch();
+    topLayout->addWidget(m_status);
+    root->addWidget(topBar);
+
+    auto * centerRow = new QWidget(surface);
+    centerRow->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto * centerLayout = new QHBoxLayout(centerRow);
+    centerLayout->setContentsMargins(0, 0, 0, 0);
+    centerLayout->setSpacing(24);
+
+    auto * porthole = new PortholeWidget(theme, centerRow);
+    porthole->setFixedSize(200, 200);
+    centerLayout->addWidget(porthole);
+
+    auto * centerColumn = new QWidget(centerRow);
+    auto * columnLayout = new QVBoxLayout(centerColumn);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(6);
+    columnLayout->setAlignment(Qt::AlignVCenter);
+
+    m_title = new ElidedLabel(centerColumn);
+    m_title->setObjectName(QStringLiteral("trackTitle"));
+    m_title->setFixedHeight(36);
+    m_artist = new ElidedLabel(centerColumn);
+    m_artist->setObjectName(QStringLiteral("trackArtist"));
+    m_artist->setFixedHeight(22);
+    m_album = new ElidedLabel(centerColumn);
+    m_album->setObjectName(QStringLiteral("trackAlbum"));
+    m_album->setFixedHeight(18);
+    columnLayout->addWidget(m_title);
+    columnLayout->addWidget(m_artist);
+    columnLayout->addWidget(m_album);
+
+    auto * spacer = new QWidget(centerColumn);
+    spacer->setFixedHeight(4);
+    columnLayout->addWidget(spacer);
+
+    auto * seekRow = new QWidget(centerColumn);
+    auto * seekLayout = new QHBoxLayout(seekRow);
+    seekLayout->setContentsMargins(0, 0, 0, 0);
+    seekLayout->setSpacing(10);
+
+    m_seek = new QSlider(Qt::Horizontal, seekRow);
+    m_seek->setObjectName(QStringLiteral("seekSlider"));
+    m_seek->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_timeLabel = new QLabel(seekRow);
+    m_timeLabel->setObjectName(QStringLiteral("timeLabel"));
+    m_timeLabel->setFixedWidth(128);
+    m_timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    seekLayout->addWidget(m_seek);
+    seekLayout->addWidget(m_timeLabel);
+    columnLayout->addWidget(seekRow);
+
+    centerLayout->addWidget(centerColumn, 1);
+
+    auto * sonar = new SonarWidget(theme, centerRow);
+    sonar->setFixedSize(200, 200);
+    centerLayout->addWidget(sonar);
+
+    root->addWidget(centerRow, 1);
+
+    auto * transportBar = new QWidget(surface);
+    transportBar->setFixedHeight(52);
+    auto * transportLayout = new QHBoxLayout(transportBar);
+    transportLayout->setContentsMargins(0, 0, 0, 0);
+    transportLayout->setSpacing(0);
+
+    auto * deckLabel = new QLabel(QStringLiteral("HYDROPHONE // CH 01"),
+                                  transportBar);
+    deckLabel->setObjectName(QStringLiteral("deckLabel"));
+    deckLabel->setFixedWidth(220);
+    transportLayout->addWidget(deckLabel);
+    transportLayout->addStretch();
+
+    auto * cluster = new QWidget(transportBar);
+    auto * clusterLayout = new QHBoxLayout(cluster);
+    clusterLayout->setContentsMargins(0, 0, 0, 0);
+    clusterLayout->setSpacing(8);
+
+    m_prev = new QToolButton(cluster);
+    m_prev->setObjectName(QStringLiteral("transportButton"));
+    m_playPause = new QToolButton(cluster);
+    m_playPause->setObjectName(QStringLiteral("transportPrimary"));
+    m_stop = new QToolButton(cluster);
+    m_stop->setObjectName(QStringLiteral("transportButton"));
+    m_next = new QToolButton(cluster);
+    m_next->setObjectName(QStringLiteral("transportButton"));
+
+    auto configureTransportButton = [](QToolButton * button,
+                                       const char * iconName,
+                                       const QString & fallbackText,
+                                       const QString & accessibleName,
+                                       const QString & toolTip) {
+        button->setAutoRaise(false);
+        button->setFocusPolicy(Qt::StrongFocus);
+        button->setIconSize(QSize(18, 18));
+        button->setAccessibleName(accessibleName);
+        button->setToolTip(toolTip);
+        setThemedIcon(button, iconName, fallbackText);
+    };
+
+    configureTransportButton(m_prev, "media-skip-backward", QStringLiteral("|<"),
+                             QStringLiteral("Previous track"),
+                             QStringLiteral("Previous track"));
+    configureTransportButton(m_stop, "media-playback-stop", QStringLiteral("[]"),
+                             QStringLiteral("Stop"), QStringLiteral("Stop"));
+    configureTransportButton(m_next, "media-skip-forward", QStringLiteral(">"),
+                             QStringLiteral("Next track"),
+                             QStringLiteral("Next track"));
+
+    m_playPause->setAutoRaise(false);
+    m_playPause->setIconSize(QSize(22, 22));
+    m_playPause->setAccessibleName(QStringLiteral("Play or pause"));
+    m_playPause->setIcon(makePlayPauseIcon(false,
+                                          QColor(QStringLiteral("#051014")),
+                                          m_playPause->devicePixelRatioF()));
+
+    clusterLayout->addWidget(m_prev);
+    clusterLayout->addWidget(m_playPause);
+    clusterLayout->addWidget(m_stop);
+    clusterLayout->addWidget(m_next);
+    transportLayout->addWidget(cluster);
+    transportLayout->addStretch();
+
+    auto * volumeGroup = new QWidget(transportBar);
+    volumeGroup->setFixedWidth(220);
+    auto * volumeLayout = new QHBoxLayout(volumeGroup);
+    volumeLayout->setContentsMargins(0, 0, 0, 0);
+    volumeLayout->setSpacing(8);
+
+    m_mute = new QToolButton(volumeGroup);
+    m_mute->setObjectName(QStringLiteral("volumeButton"));
+    m_volume = new QSlider(Qt::Horizontal, volumeGroup);
+    m_volume->setObjectName(QStringLiteral("volumeSlider"));
+    m_volume->setFixedWidth(110);
+    m_volumeLabel = new QLabel(volumeGroup);
+    m_volumeLabel->setObjectName(QStringLiteral("volumeLabel"));
+    m_volumeLabel->setFixedWidth(34);
+    m_volumeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+    volumeLayout->addWidget(m_mute);
+    volumeLayout->addWidget(m_volume);
+    volumeLayout->addWidget(m_volumeLabel);
+    transportLayout->addWidget(volumeGroup);
+
+    root->addWidget(transportBar);
+
+    auto applyHeaderFont = [](QLabel * label) {
+        QFont headerFont = label->font();
+        headerFont.setCapitalization(QFont::AllUppercase);
+        headerFont.setLetterSpacing(QFont::AbsoluteSpacing, 1.5);
+        headerFont.setBold(true);
+        label->setFont(headerFont);
+    };
+    applyHeaderFont(stationMark);
+    applyHeaderFont(m_status);
+    applyHeaderFont(deckLabel);
+
+    auto * seekStyle = new SeekProxyStyle;
+    seekStyle->setParent(m_seek);
+    m_seek->setStyle(seekStyle);
+    m_seek->setFocusPolicy(Qt::NoFocus);
+
+    auto * volumeStyle = new SeekProxyStyle;
+    volumeStyle->setParent(m_volume);
+    m_volume->setStyle(volumeStyle);
+    m_volume->setFocusPolicy(Qt::NoFocus);
+
+    setStyleSheet(theme.styleSheet());
+}
+
+MainWindow::~MainWindow() {}
+
+void MainWindow::startLiveUpdates() {}
+
+void MainWindow::stopLiveUpdates() {}
+
+void MainWindow::closeEvent(QCloseEvent * event)
+{
+    stopLiveUpdates();
+    event->accept();
+    aud_quit();
+}

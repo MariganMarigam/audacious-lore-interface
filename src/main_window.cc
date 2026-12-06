@@ -11,6 +11,8 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDockWidget>
+#include <QEvent>
 #include <QFont>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -20,8 +22,12 @@
 #include <QPixmap>
 #include <QPolygon>
 #include <QProxyStyle>
+#include <QResizeEvent>
+#include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -146,16 +152,33 @@ MainWindow::MainWindow(QWidget * parent)
     const Theme theme = Theme::fromSystem();
 
     setWindowTitle(QStringLiteral("Lore Interface"));
-    setFixedSize(1100, 340);
+    setMinimumSize(900, 300);
+    resize(1100, 340);
 
-    auto * surface = new StationSurface(theme, this);
-    setCentralWidget(surface);
+    m_station = new StationSurface(theme, this);
+    m_station->setMinimumHeight(300);
+    setCentralWidget(m_station);
 
-    auto * root = new QVBoxLayout(surface);
+    m_watchDock = new QDockWidget(QStringLiteral("WATCH LOG"), this);
+    m_watchDock->setObjectName(QStringLiteral("watchLogDock"));
+    m_watchDock->setAllowedAreas(Qt::BottomDockWidgetArea);
+    m_watchDock->setFeatures(QDockWidget::DockWidgetClosable |
+                             QDockWidget::DockWidgetMovable |
+                             QDockWidget::DockWidgetFloatable);
+    addDockWidget(Qt::BottomDockWidgetArea, m_watchDock);
+
+    m_logPane = new QWidget(m_watchDock);
+    m_logPane->setMinimumHeight(120);
+    auto * logLayout = new QVBoxLayout(m_logPane);
+    logLayout->addWidget(new QLabel(QStringLiteral("WATCH LOG"), m_logPane));
+    m_watchDock->setWidget(m_logPane);
+    m_watchDock->hide();
+
+    auto * root = new QVBoxLayout(m_station);
     root->setContentsMargins(18, 14, 18, 12);
     root->setSpacing(8);
 
-    auto * topBar = new QWidget(surface);
+    auto * topBar = new QWidget(m_station);
     topBar->setFixedHeight(26);
     auto * topLayout = new QHBoxLayout(topBar);
     topLayout->setContentsMargins(0, 0, 0, 0);
@@ -168,22 +191,31 @@ MainWindow::MainWindow(QWidget * parent)
     m_status = new QLabel(QStringLiteral("STANDBY"), topBar);
     m_status->setObjectName(QStringLiteral("statusLabel"));
 
+    m_logButton = new QToolButton(topBar);
+    m_logButton->setObjectName(QStringLiteral("logButton"));
+    m_logButton->setText(QStringLiteral("LOG"));
+    m_logButton->setCheckable(true);
+    m_logButton->setFixedSize(48, 22);
+    m_logButton->setAccessibleName(QStringLiteral("Toggle watch log"));
+    m_logButton->setToolTip(QStringLiteral("Toggle watch log"));
+
     topLayout->addWidget(stationMark);
     topLayout->addStretch();
+    topLayout->addWidget(m_logButton);
     topLayout->addWidget(m_status);
     root->addWidget(topBar);
 
-    auto * centerRow = new QWidget(surface);
-    centerRow->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    auto * centerLayout = new QHBoxLayout(centerRow);
+    m_centerRow = new QWidget(m_station);
+    m_centerRow->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto * centerLayout = new QHBoxLayout(m_centerRow);
     centerLayout->setContentsMargins(0, 0, 0, 0);
     centerLayout->setSpacing(24);
 
-    auto * porthole = new PortholeWidget(theme, centerRow);
-    porthole->setFixedSize(200, 200);
-    centerLayout->addWidget(porthole);
+    m_porthole = new PortholeWidget(theme, m_centerRow);
+    m_porthole->setMinimumSize(140, 140);
+    centerLayout->addWidget(m_porthole);
 
-    auto * centerColumn = new QWidget(centerRow);
+    auto * centerColumn = new QWidget(m_centerRow);
     auto * columnLayout = new QVBoxLayout(centerColumn);
     columnLayout->setContentsMargins(0, 0, 0, 0);
     columnLayout->setSpacing(6);
@@ -224,13 +256,13 @@ MainWindow::MainWindow(QWidget * parent)
 
     centerLayout->addWidget(centerColumn, 1);
 
-    auto * sonar = new SonarWidget(theme, centerRow);
-    sonar->setFixedSize(200, 200);
-    centerLayout->addWidget(sonar);
+    m_sonar = new SonarWidget(theme, m_centerRow);
+    m_sonar->setMinimumSize(140, 140);
+    centerLayout->addWidget(m_sonar);
 
-    root->addWidget(centerRow, 1);
+    root->addWidget(m_centerRow, 1);
 
-    auto * transportBar = new QWidget(surface);
+    auto * transportBar = new QWidget(m_station);
     transportBar->setFixedHeight(52);
     auto * transportLayout = new QHBoxLayout(transportBar);
     transportLayout->setContentsMargins(0, 0, 0, 0);
@@ -323,6 +355,8 @@ MainWindow::MainWindow(QWidget * parent)
 
     root->addWidget(transportBar);
 
+    m_station->installEventFilter(this);
+
     auto applyHeaderFont = [](QLabel * label) {
         QFont headerFont = label->font();
         headerFont.setCapitalization(QFont::AllUppercase);
@@ -372,6 +406,17 @@ MainWindow::MainWindow(QWidget * parent)
     connect(m_volume, &QSlider::sliderReleased, this,
             [this] { m_bridge.refreshNow(); });
 
+    connect(m_logButton, &QToolButton::toggled, this,
+            [this](bool on) { setWatchLogVisible(on); });
+    connect(m_watchDock, &QDockWidget::visibilityChanged, this,
+            [this](bool on) {
+                if (m_logButton->isChecked() != on)
+                {
+                    const QSignalBlocker blocker(m_logButton);
+                    m_logButton->setChecked(on);
+                }
+            });
+
     setStyleSheet(theme.styleSheet());
 }
 
@@ -379,6 +424,61 @@ MainWindow::~MainWindow()
 {
     m_bridge.stop();
     m_bridge.setCallbacks({}, {}, {}, {});
+}
+
+void MainWindow::setWatchLogVisible(bool visible)
+{
+    if (!m_watchDock)
+        return;
+    if (m_logButton->isChecked() != visible)
+    {
+        const QSignalBlocker blocker(m_logButton);
+        m_logButton->setChecked(visible);
+    }
+    if (visible)
+    {
+        m_watchDock->show();
+        if (height() < 300 + 120)
+            resize(width(), 420);
+        resizeDocks({m_watchDock}, {300}, Qt::Vertical);
+    }
+    else
+    {
+        m_watchDock->hide();
+    }
+}
+
+void MainWindow::updateVisualSizes()
+{
+    if (!m_centerRow || !m_porthole || !m_sonar)
+        return;
+
+    const int side = std::clamp(m_centerRow->height(), 140, 240);
+    if (side == m_visualSide)
+        return;
+
+    m_visualSide = side;
+    m_porthole->setFixedSize(side, side);
+    m_sonar->setFixedSize(side, side);
+}
+
+void MainWindow::resizeEvent(QResizeEvent * event)
+{
+    QMainWindow::resizeEvent(event);
+    updateVisualSizes();
+}
+
+void MainWindow::showEvent(QShowEvent * event)
+{
+    QMainWindow::showEvent(event);
+    QTimer::singleShot(0, this, [this] { updateVisualSizes(); });
+}
+
+bool MainWindow::eventFilter(QObject * object, QEvent * event)
+{
+    if (object == m_station && event->type() == QEvent::Resize)
+        updateVisualSizes();
+    return QMainWindow::eventFilter(object, event);
 }
 
 void MainWindow::startLiveUpdates()

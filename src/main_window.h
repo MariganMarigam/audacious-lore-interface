@@ -12,7 +12,11 @@
 
 #include "player_bridge.h"
 
+class QDockWidget;
+class QEvent;
 class QLabel;
+class QResizeEvent;
+class QShowEvent;
 class QSlider;
 class QToolButton;
 class ElidedLabel;
@@ -31,8 +35,14 @@ public:
 
 protected:
     void closeEvent(QCloseEvent * event) override;
+    void resizeEvent(QResizeEvent * event) override;
+    void showEvent(QShowEvent * event) override;
+    bool eventFilter(QObject * object, QEvent * event) override;
 
 private:
+    void updateVisualSizes();
+    void setWatchLogVisible(bool visible);
+
     void refreshTrack(const TrackSnapshot & snapshot);
     void refreshState(const TrackSnapshot & snapshot);
     void refreshPosition(int timeMs, int lengthMs);
@@ -62,6 +72,15 @@ private:
     QToolButton * m_mute = nullptr;
     QSlider * m_volume = nullptr;
     QLabel * m_volumeLabel = nullptr;
+
+    QDockWidget * m_watchDock = nullptr;
+    StationSurface * m_station = nullptr;
+    QWidget * m_centerRow = nullptr;
+    PortholeWidget * m_porthole = nullptr;
+    SonarWidget * m_sonar = nullptr;
+    QToolButton * m_logButton = nullptr;
+    QWidget * m_logPane = nullptr;      // placeholder, replaced in Step 4
+    int m_visualSide = 0;
 };
 
 #endif

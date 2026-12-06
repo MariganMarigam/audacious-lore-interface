@@ -14,6 +14,7 @@ struct Theme
 {
     QColor abyssTop, abyssBottom, hull, seam, text, hero, muted;
     QColor accent, accentHover, accentPressed, amber, coral;
+    QColor copperDeep, brass, teal;
 
     static Theme fromSystem();
     QString styleSheet() const;

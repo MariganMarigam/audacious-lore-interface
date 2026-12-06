@@ -12,26 +12,22 @@
 Theme Theme::fromSystem()
 {
     Theme theme;
-    theme.abyssTop = QColor(QStringLiteral("#05080C"));
-    theme.abyssBottom = QColor(QStringLiteral("#0A1118"));
-    theme.hull = QColor(QStringLiteral("#101A22"));
-    theme.seam = QColor(QStringLiteral("#2A3D47"));
-    theme.text = QColor(QStringLiteral("#C7D6DD"));
-    theme.hero = QColor(QStringLiteral("#EAF6F7"));
-    theme.muted = QColor(QStringLiteral("#6E8792"));
-    theme.accent = QColor(QStringLiteral("#35E0C8"));
+    theme.abyssTop = QColor(QStringLiteral("#07090C"));
+    theme.abyssBottom = QColor(QStringLiteral("#0E1216"));
+    theme.hull = QColor(QStringLiteral("#1A1511"));
+    theme.seam = QColor(QStringLiteral("#3A2E24"));
+    theme.text = QColor(QStringLiteral("#E8DCCB"));
+    theme.hero = QColor(QStringLiteral("#F4E7D3"));
+    theme.muted = QColor(QStringLiteral("#9A8A76"));
+    theme.accent = QColor(QStringLiteral("#C77B45"));
     theme.amber = QColor(QStringLiteral("#F2A65A"));
-    theme.coral = QColor(QStringLiteral("#E45A3D"));
+    theme.coral = QColor(QStringLiteral("#E4573D"));
+    theme.copperDeep = QColor(QStringLiteral("#9A5A32"));
+    theme.brass = QColor(QStringLiteral("#D9A441"));
+    theme.teal = QColor(QStringLiteral("#35E0C8"));
 
-    const QColor highlight = qApp->palette().color(QPalette::Highlight);
-    if (highlight.hslHue() >= 150 && highlight.hslHue() <= 210 &&
-        highlight.hslSaturation() >= 60)
-    {
-        theme.accent = highlight;
-    }
-
-    theme.accentHover = theme.accent.lighter(115);
-    theme.accentPressed = theme.accent.darker(115);
+    theme.accentHover = theme.accent.lighter(112);
+    theme.accentPressed = theme.copperDeep;
     return theme;
 }
 
@@ -41,10 +37,10 @@ QString Theme::styleSheet() const
 QMainWindow { background: @abyssTop; }
 QWidget { color: @text; }
 QLabel { background: transparent; }
-QLabel#stationMark { color: @accent; font-size: 9pt; font-weight: bold; }
+QLabel#stationMark { color: @brass; font-size: 9pt; font-weight: bold; }
 QLabel#statusLabel { color: @muted; font-size: 9pt; }
-QLabel#trackTitle { color: #EAF6F7; font-size: 20pt; font-weight: bold; }
-QLabel#trackArtist { color: #9FB6BE; font-size: 11pt; }
+QLabel#trackTitle { color: @hero; font-size: 20pt; font-weight: bold; }
+QLabel#trackArtist { color: @text; font-size: 11pt; }
 QLabel#trackAlbum { color: @muted; font-size: 9pt; }
 QLabel#timeLabel { color: @muted; font-size: 9pt; }
 QLabel#deckLabel { color: @muted; font-size: 8pt; }
@@ -54,42 +50,70 @@ QToolButton#transportButton {
     border-radius: 18px; border: 1px solid @seam;
     background: rgba(255, 255, 255, 10);
 }
-QToolButton#transportButton:hover { border-color: @accent; background: rgba(53, 224, 200, 31); }
-QToolButton#transportButton:pressed { background: rgba(53, 224, 200, 61); }
-QToolButton#transportButton:disabled { color: #4A5A63; border-color: #1B2A33; }
+QToolButton#transportButton:hover { border-color: @accent; background: rgba(199, 123, 69, 31); }
+QToolButton#transportButton:pressed { background: rgba(199, 123, 69, 61); }
+QToolButton#transportButton:disabled { color: @muted; border-color: @seam; }
 QToolButton#transportPrimary {
     min-width: 48px; max-width: 48px; min-height: 48px; max-height: 48px;
-    border-radius: 24px; border: none; background: @accent; color: #051014;
+    border-radius: 24px; border: none; background: @accent; color: #160F0A;
 }
 QToolButton#transportPrimary:hover { background: @accentHover; }
 QToolButton#transportPrimary:pressed { background: @accentPressed; }
 QToolButton#transportButton:focus, QToolButton#transportPrimary:focus,
-QToolButton#volumeButton:focus { border: 2px solid @amber; }
+QToolButton#volumeButton:focus { border: 2px solid @accent; }
 QToolButton#volumeButton {
     min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px;
     border-radius: 16px; border: 1px solid @seam; background: transparent;
 }
 QToolButton#volumeButton:hover { border-color: @accent; }
-QSlider#seekSlider::groove:horizontal { height: 4px; background: #16242C; border-radius: 2px; }
+QSlider#seekSlider::groove:horizontal { height: 4px; background: @hull; border-radius: 2px; }
 QSlider#seekSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
-QSlider#seekSlider::add-page:horizontal { background: #16242C; border-radius: 2px; }
+QSlider#seekSlider::add-page:horizontal { background: @hull; border-radius: 2px; }
 QSlider#seekSlider::handle:horizontal {
     width: 12px; height: 12px; margin: -4px 0;
-    border-radius: 6px; background: #EAF6F7; border: 2px solid @accent;
+    border-radius: 6px; background: @hero; border: 2px solid @accent;
 }
 QSlider#seekSlider:disabled::sub-page:horizontal { background: @seam; }
 QSlider#seekSlider:disabled::handle:horizontal { background: @seam; border-color: @seam; }
-QSlider#volumeSlider::groove:horizontal { height: 3px; background: #16242C; border-radius: 2px; }
+QSlider#volumeSlider::groove:horizontal { height: 3px; background: @hull; border-radius: 2px; }
 QSlider#volumeSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
 QSlider#volumeSlider::handle:horizontal {
     width: 10px; height: 10px; margin: -4px 0;
-    border-radius: 5px; background: #EAF6F7; border: 2px solid @accent;
+    border-radius: 5px; background: @hero; border: 2px solid @accent;
 }
 QToolTip { background: @abyssBottom; color: @text; border: 1px solid @seam; }
+QToolButton#logButton { min-width:48px; max-width:48px; min-height:22px; max-height:22px;
+    border-radius:11px; border:1px solid @seam; color:@muted; font-size:8pt; font-weight:bold;
+    background:transparent; }
+QToolButton#logButton:hover { border-color:@accent; color:@text; }
+QToolButton#logButton:checked { background:@accent; color:#160F0A; border-color:@accent; }
+QToolButton#logButton:focus { border:2px solid @accent; }
+QWidget#watchLog { background:@abyssBottom; border-top:1px solid @seam; }
+QLabel#watchLogTitle { color:@brass; font-size:8pt; font-weight:bold; }
+QLabel#logCount, QLabel#logDuration, QLabel#logFormat, QLabel#logSeparator,
+QLabel#logEmpty { color:@muted; font-size:8pt; }
+QLineEdit#searchField { background:@abyssTop; border:1px solid @seam; border-radius:9px;
+    padding:2px 8px; color:@text; selection-background-color:@copperDeep; }
+QLineEdit#searchField:focus { border:1px solid @accent; }
+QTabBar#playlistTabs::tab { background:transparent; color:@muted; padding:3px 12px;
+    border-bottom:2px solid transparent; }
+QTabBar#playlistTabs::tab:selected { color:@text; border-bottom:2px solid @accent; }
+QTabBar#playlistTabs::tab:hover { color:@text; }
+QTableView#playlistTable { background:@abyssBottom; alternate-background-color:@hull;
+    gridline-color:@seam; border:none; selection-background-color:@copperDeep;
+    selection-color:@hero; }
+QHeaderView#playlistHeader::section { background:@hull; color:@muted; border:none;
+    border-bottom:1px solid @seam; padding:3px 6px; }
+QDockWidget#watchLogDock { color:@text; }
+QDockWidget#watchLogDock::title { background:@hull; color:@brass; border:none;
+    border-bottom:1px solid @seam; padding:2px 8px; text-align:left; }
+QDockWidget#watchLogDock::close-button, QDockWidget#watchLogDock::float-button {
+    background:transparent; border:none; }
 )");
 
     css.replace(QStringLiteral("@accentHover"), accentHover.name());
     css.replace(QStringLiteral("@accentPressed"), accentPressed.name());
+    css.replace(QStringLiteral("@copperDeep"), copperDeep.name());
     css.replace(QStringLiteral("@accent"), accent.name());
     css.replace(QStringLiteral("@abyssTop"), abyssTop.name());
     css.replace(QStringLiteral("@abyssBottom"), abyssBottom.name());
@@ -97,6 +121,9 @@ QToolTip { background: @abyssBottom; color: @text; border: 1px solid @seam; }
     css.replace(QStringLiteral("@muted"), muted.name());
     css.replace(QStringLiteral("@seam"), seam.name());
     css.replace(QStringLiteral("@hull"), hull.name());
+    css.replace(QStringLiteral("@hero"), hero.name());
+    css.replace(QStringLiteral("@brass"), brass.name());
+    css.replace(QStringLiteral("@teal"), teal.name());
     css.replace(QStringLiteral("@amber"), amber.name());
 
     return css;

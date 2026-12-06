@@ -283,7 +283,7 @@ MainWindow::MainWindow(QWidget * parent)
     m_playPause->setIconSize(QSize(22, 22));
     m_playPause->setAccessibleName(QStringLiteral("Play or pause"));
     m_playPause->setIcon(makePlayPauseIcon(false,
-                                          QColor(QStringLiteral("#051014")),
+                                          QColor(QStringLiteral("#160F0A")),
                                           m_playPause->devicePixelRatioF()));
 
     clusterLayout->addWidget(m_prev);
@@ -414,7 +414,7 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
 
     const bool showPause = snapshot.playing && !snapshot.paused;
     m_playPause->setIcon(makePlayPauseIcon(showPause,
-                                          QColor(QStringLiteral("#051014")),
+                                          QColor(QStringLiteral("#160F0A")),
                                           m_playPause->devicePixelRatioF()));
     m_playPause->setToolTip(showPause ? QStringLiteral("Pause")
                                       : QStringLiteral("Play"));

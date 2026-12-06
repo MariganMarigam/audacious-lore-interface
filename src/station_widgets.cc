@@ -84,8 +84,8 @@ void PortholeWidget::paintEvent(QPaintEvent *)
     const qreal radius = qMin(w, h) / 2.0 - 2;
 
     QRadialGradient glass(center, radius);
-    glass.setColorAt(0.0, QColor(QStringLiteral("#0E2029")));
-    glass.setColorAt(1.0, QColor(QStringLiteral("#050A0D")));
+    glass.setColorAt(0.0, QColor(QStringLiteral("#120D09")));
+    glass.setColorAt(1.0, QColor(QStringLiteral("#07090C")));
     p.setPen(Qt::NoPen);
     p.setBrush(glass);
     p.drawEllipse(center, radius, radius);
@@ -136,8 +136,8 @@ void SonarWidget::paintEvent(QPaintEvent *)
     p.setBrush(Qt::NoBrush);
     for (int i = 0; i < 4; ++i)
     {
-        const QColor ring(m_theme.accent.red(), m_theme.accent.green(),
-                          m_theme.accent.blue(), alphas[i]);
+        const QColor ring(m_theme.teal.red(), m_theme.teal.green(),
+                          m_theme.teal.blue(), alphas[i]);
         p.setPen(QPen(ring, 1));
         p.drawEllipse(center, radii[i], radii[i]);
     }
@@ -152,7 +152,7 @@ void SonarWidget::paintEvent(QPaintEvent *)
         p.restore();
     }
 
-    QColor sweep = m_theme.accent;
+    QColor sweep = m_theme.teal;
     sweep.setAlpha(120);
     p.setPen(QPen(sweep, 1.5));
     p.save();
@@ -162,7 +162,7 @@ void SonarWidget::paintEvent(QPaintEvent *)
     p.restore();
 
     p.setPen(Qt::NoPen);
-    p.setBrush(m_theme.accent);
+    p.setBrush(m_theme.teal);
     p.drawEllipse(center, 3.0, 3.0);
 
     QFont labelFont = font();

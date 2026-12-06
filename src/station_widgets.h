@@ -9,6 +9,8 @@
 
 #include <QWidget>
 
+#include <libaudcore/visualizer.h>
+
 #include "theme.h"
 
 class StationSurface final : public QWidget
@@ -36,16 +38,26 @@ private:
     Theme m_theme;
 };
 
-class SonarWidget final : public QWidget
+class SonarWidget final : public QWidget, public Visualizer
 {
 public:
     explicit SonarWidget(const Theme & theme, QWidget * parent = nullptr);
+    ~SonarWidget() override;
+    void setVisualizerEnabled(bool enabled);
+    bool visualizerEnabled() const { return m_visEnabled; }
 
 protected:
     void paintEvent(QPaintEvent * event) override;
+    void clear() override;
+    void render_freq(const float * freq) override;
 
 private:
+    static constexpr int kBands = 32;
     Theme m_theme;
+    float m_xscale[kBands + 1]{};
+    float m_levels[kBands]{};
+    float m_peaks[kBands]{};
+    bool m_visEnabled = false;
 };
 
 #endif

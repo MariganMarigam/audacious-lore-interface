@@ -627,6 +627,17 @@ void MainWindow::setEqualizerVisible(bool visible)
     refreshShellState();
 }
 
+void MainWindow::setVisualizerVisible(bool visible)
+{
+    m_visPreferred = visible;
+    if (m_sonar && isVisible())
+        m_sonar->setVisualizerEnabled(visible);
+    QSettings s("LoreStation", "LoreInterface");
+    s.setValue("view/sonarVisualizer", visible);
+    s.sync();
+    refreshShellState();
+}
+
 void MainWindow::buildSystemMenu()
 {
     m_systemMenu = new QMenu(this);
@@ -707,6 +718,10 @@ void MainWindow::buildSystemMenu()
         QKeySequence(QStringLiteral("Ctrl+E")),
         aud_get_bool("audqt", "equalizer_visible"),
         [this](bool on) { setEqualizerVisible(on); });
+    m_visAction = addToggle(
+        view, this, QStringLiteral("Sonar &Visualization"),
+        "utilities-system-monitor", QKeySequence(), m_visPreferred,
+        [this](bool on) { setVisualizerVisible(on); });
     addCommand(view, this, QStringLiteral("&Visualizations ..."),
                "preferences-system", QKeySequence(),
                [] { audqt::prefswin_show_plugin_page(PluginType::Vis); });
@@ -777,6 +792,12 @@ void MainWindow::refreshShellState()
         const QSignalBlocker blocker(m_eqAction);
         m_eqAction->setChecked(aud_get_bool("audqt", "equalizer_visible"));
     }
+
+    if (m_visAction)
+    {
+        const QSignalBlocker blocker(m_visAction);
+        m_visAction->setChecked(m_visPreferred);
+    }
 }
 
 void MainWindow::restoreSettings()
@@ -811,6 +832,7 @@ void MainWindow::restoreSettings()
         const QSignalBlocker blocker(m_logButton);
         m_logButton->setChecked(m_watchDock && !m_watchDock->isHidden());
     }
+    m_visPreferred = s.value("view/sonarVisualizer", true).toBool();
     refreshShellState();
 }
 
@@ -821,6 +843,7 @@ void MainWindow::saveSettings()
     QSettings s("LoreStation", "LoreInterface");
     s.setValue("main/geometry", saveGeometry());
     s.setValue("main/state", saveState());   // dock geometry, visibility, floating flag
+    s.setValue("view/sonarVisualizer", m_visPreferred);
     s.sync();
 }
 
@@ -891,11 +914,17 @@ void MainWindow::startLiveUpdates()
 {
     m_bridge.start();
     m_bridge.refreshNow();
+    if (m_sonar)
+        m_sonar->setVisualizerEnabled(m_visPreferred);
+    refreshShellState();
 }
 
 void MainWindow::stopLiveUpdates()
 {
     m_bridge.stop();
+    if (m_sonar)
+        m_sonar->setVisualizerEnabled(false);
+    refreshShellState();
 }
 
 void MainWindow::refreshTrack(const TrackSnapshot & snapshot)

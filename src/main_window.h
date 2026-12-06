@@ -52,6 +52,7 @@ private:
     void updateVisualSizes();
     void setWatchLogVisible(bool visible);
     void setEqualizerVisible(bool visible);
+    void setVisualizerVisible(bool visible);
     void restoreSettings();
     void saveSettings();
     void buildSystemMenu();
@@ -103,6 +104,8 @@ private:
     QAction * m_stopAction = nullptr;
     QAction * m_watchLogAction = nullptr;
     QAction * m_eqAction = nullptr;
+    QAction * m_visAction = nullptr;
+    bool m_visPreferred = true;
     bool m_dockHostRegistered = false;
     bool m_shuttingDown = false;
 };

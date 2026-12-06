@@ -133,6 +133,13 @@ public:
     }
 };
 
+static QString formatTime(int ms)
+{
+    const int clamped = ms < 0 ? 0 : ms;
+    StringBuf b = str_format_time(clamped);
+    return QString::fromUtf8((const char *) b);
+}
+
 MainWindow::MainWindow(QWidget * parent)
     : QMainWindow(parent)
 {
@@ -333,7 +340,7 @@ MainWindow::MainWindow(QWidget * parent)
     m_bridge.setCallbacks(
         [this](const TrackSnapshot & s) { refreshTrack(s); },
         [this](const TrackSnapshot & s) { refreshState(s); },
-        {},
+        [this](int time, int length) { refreshPosition(time, length); },
         {});
     m_bridge.refreshNow();
 
@@ -346,14 +353,27 @@ MainWindow::MainWindow(QWidget * parent)
     connect(m_next, &QToolButton::clicked, this,
             [this] { m_bridge.next(); });
 
+    connect(m_seek, &QSlider::sliderPressed, this,
+            &MainWindow::onSeekPressed);
+    connect(m_seek, &QSlider::sliderMoved, this, &MainWindow::onSeekMoved);
+    connect(m_seek, &QSlider::sliderReleased, this,
+            &MainWindow::onSeekReleased);
+
     setStyleSheet(theme.styleSheet());
 }
 
 MainWindow::~MainWindow() {}
 
-void MainWindow::startLiveUpdates() {}
+void MainWindow::startLiveUpdates()
+{
+    m_bridge.start();
+    m_bridge.refreshNow();
+}
 
-void MainWindow::stopLiveUpdates() {}
+void MainWindow::stopLiveUpdates()
+{
+    m_bridge.stop();
+}
 
 void MainWindow::refreshTrack(const TrackSnapshot & snapshot)
 {
@@ -385,6 +405,54 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
                                              : QStringLiteral("Play"));
 
     m_stop->setEnabled(snapshot.playing);
+}
+
+void MainWindow::refreshPosition(int timeMs, int lengthMs)
+{
+    if (m_dragActive)
+        return;
+
+    if (lengthMs > 0)
+    {
+        m_seek->setRange(0, lengthMs);
+        m_seek->setEnabled(true);
+        if (!m_seek->isSliderDown())
+            m_seek->setValue(std::clamp(timeMs, 0, lengthMs));
+        m_timeLabel->setText(formatTime(timeMs) + QStringLiteral(" / ") +
+                             formatTime(lengthMs));
+    }
+    else
+    {
+        m_seek->setRange(0, 0);
+        m_seek->setValue(0);
+        m_seek->setEnabled(false);
+        m_timeLabel->setText(formatTime(timeMs) + QStringLiteral(" / --:--"));
+    }
+}
+
+void MainWindow::onSeekPressed()
+{
+    m_dragActive = true;
+    m_dragEntry = m_bridge.currentEntry();
+}
+
+void MainWindow::onSeekMoved(int value)
+{
+    m_timeLabel->setText(formatTime(value) + QStringLiteral(" / ") +
+                         formatTime(m_bridge.snapshot().lengthMs));
+}
+
+void MainWindow::onSeekReleased()
+{
+    const int value = m_seek->value();
+    m_dragActive = false;
+
+    if (m_bridge.currentEntry() == m_dragEntry && m_bridge.isSeekable())
+        m_bridge.seek(value);
+    else
+        m_bridge.refreshNow();
+
+    m_dragEntry = -1;
 }
 
 void MainWindow::closeEvent(QCloseEvent * event)

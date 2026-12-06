@@ -35,6 +35,13 @@ protected:
 private:
     void refreshTrack(const TrackSnapshot & snapshot);
     void refreshState(const TrackSnapshot & snapshot);
+    void refreshPosition(int timeMs, int lengthMs);
+    void onSeekPressed();
+    void onSeekReleased();
+    void onSeekMoved(int value);
+
+    bool m_dragActive = false;
+    int m_dragEntry = -1;
 
     PlayerBridge m_bridge;   // first data member; value member, never parented
 

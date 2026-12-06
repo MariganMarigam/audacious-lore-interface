@@ -10,6 +10,8 @@
 #include <QMainWindow>
 #include <QString>
 
+#include "player_bridge.h"
+
 class QLabel;
 class QSlider;
 class QToolButton;
@@ -31,6 +33,11 @@ protected:
     void closeEvent(QCloseEvent * event) override;
 
 private:
+    void refreshTrack(const TrackSnapshot & snapshot);
+    void refreshState(const TrackSnapshot & snapshot);
+
+    PlayerBridge m_bridge;   // first data member; value member, never parented
+
     QLabel * m_status = nullptr;
     ElidedLabel * m_title = nullptr;
     ElidedLabel * m_artist = nullptr;

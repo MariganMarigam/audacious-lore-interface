@@ -330,6 +330,22 @@ MainWindow::MainWindow(QWidget * parent)
     m_volume->setStyle(volumeStyle);
     m_volume->setFocusPolicy(Qt::NoFocus);
 
+    m_bridge.setCallbacks(
+        [this](const TrackSnapshot & s) { refreshTrack(s); },
+        [this](const TrackSnapshot & s) { refreshState(s); },
+        {},
+        {});
+    m_bridge.refreshNow();
+
+    connect(m_prev, &QToolButton::clicked, this,
+            [this] { m_bridge.previous(); });
+    connect(m_playPause, &QToolButton::clicked, this,
+            [this] { m_bridge.playPause(); });
+    connect(m_stop, &QToolButton::clicked, this,
+            [this] { m_bridge.stopPlayback(); });
+    connect(m_next, &QToolButton::clicked, this,
+            [this] { m_bridge.next(); });
+
     setStyleSheet(theme.styleSheet());
 }
 
@@ -338,6 +354,38 @@ MainWindow::~MainWindow() {}
 void MainWindow::startLiveUpdates() {}
 
 void MainWindow::stopLiveUpdates() {}
+
+void MainWindow::refreshTrack(const TrackSnapshot & snapshot)
+{
+    m_title->setFullText(snapshot.title);
+    m_artist->setFullText(snapshot.artist);
+    m_album->setFullText(snapshot.album);
+}
+
+void MainWindow::refreshState(const TrackSnapshot & snapshot)
+{
+    QString status;
+    if (!snapshot.playing)
+        status = QStringLiteral("STANDBY");
+    else if (snapshot.paused)
+        status = QStringLiteral("PAUSED");
+    else if (!snapshot.ready)
+        status = QStringLiteral("ACQUIRING");
+    else
+        status = QStringLiteral("ON AIR");
+    m_status->setText(status);
+
+    const bool showPause = snapshot.playing && !snapshot.paused;
+    m_playPause->setIcon(makePlayPauseIcon(showPause,
+                                          QColor(QStringLiteral("#051014")),
+                                          m_playPause->devicePixelRatioF()));
+    m_playPause->setToolTip(showPause ? QStringLiteral("Pause")
+                                      : QStringLiteral("Play"));
+    m_playPause->setAccessibleName(showPause ? QStringLiteral("Pause")
+                                             : QStringLiteral("Play"));
+
+    m_stop->setEnabled(snapshot.playing);
+}
 
 void MainWindow::closeEvent(QCloseEvent * event)
 {

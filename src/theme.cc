@@ -109,6 +109,35 @@ QDockWidget#watchLogDock::title { background:@hull; color:@brass; border:none;
     border-bottom:1px solid @seam; padding:2px 8px; text-align:left; }
 QDockWidget#watchLogDock::close-button, QDockWidget#watchLogDock::float-button {
     background:transparent; border:none; }
+QToolButton#systemButton {
+    min-width:76px; max-width:76px; min-height:22px; max-height:22px;
+    border-radius:11px; border:1px solid @seam; color:@brass;
+    font-size:8pt; font-weight:bold; letter-spacing:1px; background:transparent;
+}
+QToolButton#systemButton:hover { border-color:@accent; color:@hero; }
+QToolButton#systemButton:pressed, QToolButton#systemButton:checked {
+    background:@copperDeep; color:@hero; border-color:@copperDeep;
+}
+QToolButton#systemButton::menu-indicator { image:none; }
+
+QMenu { background:@abyssBottom; border:1px solid @seam; padding:4px; }
+QMenu::item { background:transparent; color:@text; padding:5px 28px 5px 22px; }
+QMenu::item:selected { background:@copperDeep; color:@hero; }
+QMenu::item:disabled { color:@muted; }
+QMenu::separator { height:1px; background:@seam; margin:4px 10px; }
+QMenu::icon { left:6px; }
+QMenu::indicator { width:10px; height:10px; left:6px; }
+QMenu::indicator:unchecked { background:transparent; border:1px solid @seam; border-radius:2px; }
+QMenu::indicator:checked { background:@accent; border:1px solid @accent; border-radius:2px; }
+
+QDockWidget { background:@abyssBottom; color:@text; }
+QDockWidget::title {
+    background:@hull; color:@brass; border:none; border-bottom:1px solid @seam;
+    padding:2px 8px; text-align:left;
+}
+QDockWidget::close-button, QDockWidget::float-button {
+    background:transparent; border:none;
+}
 )");
 
     css.replace(QStringLiteral("@accentHover"), accentHover.name());

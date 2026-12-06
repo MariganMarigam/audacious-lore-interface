@@ -9,9 +9,11 @@
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QMetaObject>
 #include <QShowEvent>
 #include <QSortFilterProxyModel>
@@ -26,6 +28,7 @@
 
 #include <libaudcore/drct.h>
 #include <libaudcore/playlist.h>
+#include <libaudqt/libaudqt.h>
 
 #include "playlist_model.h"
 #include "theme.h"
@@ -73,6 +76,30 @@ WatchLogWidget::WatchLogWidget(const Theme & theme, QWidget * parent)
     headerLayout->addWidget(m_search);
     headerLayout->addWidget(m_close);
     layout->addWidget(headerRow);
+
+    auto * actionRow = new QWidget(this);
+    actionRow->setFixedHeight(24);
+    auto * actionLayout = new QHBoxLayout(actionRow);
+    actionLayout->setContentsMargins(0, 0, 0, 0);
+    actionLayout->setSpacing(6);
+    auto addAction = [&](const QString & label, const QString & tip, void (WatchLogWidget::*fn)()) {
+        auto * b = new QToolButton(actionRow);
+        b->setObjectName(QStringLiteral("logAction"));
+        b->setText(label);
+        b->setToolTip(tip);
+        b->setAccessibleName(tip);
+        b->setFocusPolicy(Qt::StrongFocus);
+        connect(b, &QToolButton::clicked, this, fn);
+        actionLayout->addWidget(b);
+    };
+    addAction(QStringLiteral("NEW"),   QStringLiteral("New playlist"),      &WatchLogWidget::onNewPlaylist);
+    addAction(QStringLiteral("RENAME"),QStringLiteral("Rename playlist"),   &WatchLogWidget::onRenamePlaylist);
+    addAction(QStringLiteral("DELETE"),QStringLiteral("Delete playlist"),   &WatchLogWidget::onDeletePlaylist);
+    addAction(QStringLiteral("ADD"),   QStringLiteral("Add files"),         &WatchLogWidget::onAddFiles);
+    addAction(QStringLiteral("REMOVE"),QStringLiteral("Remove selected"),   &WatchLogWidget::onRemoveSelected);
+    addAction(QStringLiteral("SAVE"),  QStringLiteral("Save playlist"),     &WatchLogWidget::onSavePlaylist);
+    actionLayout->addStretch();
+    layout->addWidget(actionRow);
 
     m_tabs = new QTabBar(this);
     m_tabs->setObjectName(QStringLiteral("playlistTabs"));
@@ -383,6 +410,67 @@ void WatchLogWidget::onCurrentRowChanged(const QModelIndex & current,
         p.set_focus(row);
     if (m_onSelectionChanged && p == Playlist::active_playlist())
         m_onSelectionChanged();
+}
+
+void WatchLogWidget::onNewPlaylist()
+{
+    Playlist p = Playlist::new_playlist();
+    p.activate();
+    rebuildTabs();
+    refreshNow();          // Step 9 will also focus/scroll the new current row
+}
+
+void WatchLogWidget::onRenamePlaylist()
+{
+    Playlist p = m_model->playlist();
+    if (!p.exists())
+        return;
+    bool ok = false;
+    const QString name = QInputDialog::getText(
+        this, QStringLiteral("Rename Playlist"), QStringLiteral("Name:"),
+        QLineEdit::Normal, lore::qstr(p.get_title()), &ok);
+    if (!ok)
+        return;
+    const QString trimmed = name.trimmed();
+    if (!trimmed.isEmpty())
+        p.set_title(trimmed.toUtf8().constData());
+    rebuildTabs();
+}
+
+void WatchLogWidget::onDeletePlaylist()
+{
+    Playlist p = m_model->playlist();
+    if (!p.exists())
+        return;
+    const auto answer = QMessageBox::question(
+        this, QStringLiteral("Delete Playlist"),
+        QStringLiteral("Delete \"%1\"?").arg(lore::qstr(p.get_title())),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes)
+        return;
+    p.remove_playlist();
+    rebuildTabs();
+    refreshNow();
+}
+
+void WatchLogWidget::onAddFiles()
+{
+    audqt::fileopener_show(audqt::FileMode::Add);
+}
+
+void WatchLogWidget::onRemoveSelected()
+{
+    Playlist p = m_model->playlist();
+    if (!p.exists() || p.n_selected() <= 0)
+        return;
+    p.remove_selected();
+}
+
+void WatchLogWidget::onSavePlaylist()
+{
+    if (!m_model->playlist().exists())
+        return;
+    audqt::fileopener_show(audqt::FileMode::ExportPlaylist);
 }
 
 int WatchLogWidget::currentRow() const

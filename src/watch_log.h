@@ -56,6 +56,12 @@ private:
     void onActivated(const QModelIndex & index);
     void onCurrentRowChanged(const QModelIndex & current,
                              const QModelIndex & previous);
+    void onNewPlaylist();
+    void onRenamePlaylist();
+    void onDeletePlaylist();
+    void onAddFiles();
+    void onRemoveSelected();
+    void onSavePlaylist();
     QString tabTitle(int index) const;
     int currentRow() const;
 

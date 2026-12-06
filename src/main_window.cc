@@ -500,6 +500,7 @@ MainWindow::MainWindow(QWidget * parent)
                              QDockWidget::DockWidgetMovable |
                              QDockWidget::DockWidgetFloatable);
     addDockWidget(Qt::BottomDockWidgetArea, m_watchDock);
+    m_watchDock->installEventFilter(this);
 
     m_watchLog = new WatchLogWidget(theme, m_watchDock);
     m_watchLog->setOnSelectionChanged([this] { m_bridge.refreshNow(); });
@@ -1052,12 +1053,21 @@ void MainWindow::refreshShellState()
 void MainWindow::restoreSettings()
 {
     QSettings s("LoreStation", "LoreInterface");
+    m_watchLogHeight = s.value("main/watchLogHeight", 0).toInt();
     const QByteArray geo = s.value("main/geometry").toByteArray();
     if (!geo.isEmpty())
         restoreGeometry(geo);
     const QByteArray state = s.value("main/state").toByteArray();
     if (!state.isEmpty())
         restoreState(state);
+    if (m_watchDock && !m_watchDock->isHidden() && m_watchLogHeight > 0)
+    {
+        m_dockSizing = true;
+        resizeDocks({m_watchDock},
+                    {qBound(120, m_watchLogHeight, qMax(120, height() - 160))},
+                    Qt::Vertical);
+        QTimer::singleShot(0, this, [this] { m_dockSizing = false; });
+    }
     for (auto * dock : findChildren<QDockWidget *>())
         if (dock->objectName().startsWith(QStringLiteral("loreDock_")))
             dock->show();
@@ -1092,6 +1102,7 @@ void MainWindow::saveSettings()
     QSettings s("LoreStation", "LoreInterface");
     s.setValue("main/geometry", saveGeometry());
     s.setValue("main/state", saveState());   // dock geometry, visibility, floating flag
+    s.setValue("main/watchLogHeight", m_watchLogHeight);
     s.setValue("view/sonarVisualizer", m_visPreferred);
     s.sync();
 }
@@ -1107,10 +1118,17 @@ void MainWindow::setWatchLogVisible(bool visible)
     }
     if (visible)
     {
+        m_dockSizing = true;
         m_watchDock->show();
         if (height() < 300 + 120)
             resize(width(), 420);
-        resizeDocks({m_watchDock}, {300}, Qt::Vertical);
+        int target;
+        if (m_watchLogHeight > 0)
+            target = qBound(120, m_watchLogHeight, qMax(120, height() - 160));
+        else
+            target = qBound(160, int(height() * 0.6), qMax(160, height() - 160));
+        resizeDocks({m_watchDock}, {target}, Qt::Vertical);
+        QTimer::singleShot(0, this, [this] { m_dockSizing = false; });
         if (m_watchLog)
             m_watchLog->refreshNow();
         refreshShellState();
@@ -1157,6 +1175,12 @@ bool MainWindow::eventFilter(QObject * object, QEvent * event)
 {
     if (object == m_station && event->type() == QEvent::Resize)
         updateVisualSizes();
+    if (object == m_watchDock && event->type() == QEvent::Resize)
+    {
+        if (!m_dockSizing && m_watchDock->isVisible() &&
+            !m_watchDock->isFloating() && m_watchDock->height() > 0)
+            m_watchLogHeight = m_watchDock->height();
+    }
     return QMainWindow::eventFilter(object, event);
 }
 

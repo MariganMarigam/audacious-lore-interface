@@ -95,6 +95,8 @@ private:
     QLabel * m_deckLabel = nullptr;
 
     QDockWidget * m_watchDock = nullptr;
+    int m_watchLogHeight = 0;
+    bool m_dockSizing = false;
     StationSurface * m_station = nullptr;
     QWidget * m_centerRow = nullptr;
     PortholeWidget * m_porthole = nullptr;

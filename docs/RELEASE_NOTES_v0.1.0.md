@@ -2,6 +2,8 @@
 
 First public release of **Audacious Lore Interface**, a lightweight Qt interface plugin that turns Audacious into a deep-sea station console.
 
+<img src="https://raw.githubusercontent.com/MariganMarigam/audacious-lore-interface/main/docs/images/lore-interface.png" alt="Lore Interface" width="664">
+
 ## Compatibility
 
 - Audacious **4.5.1** (Ubuntu 26.04)
@@ -18,6 +20,10 @@ First public release of **Audacious Lore Interface**, a lightweight Qt interface
 - Blurred album-art backdrop, marquee labels, status icons.
 - Stock Audacious dialogs: Settings, Equalizer, File, Jump to Song, About, Plugins.
 - Neon/abyss palette, system font and icon theme.
+
+## Screenshots
+
+<img src="https://raw.githubusercontent.com/MariganMarigam/audacious-lore-interface/main/docs/images/lore-interface-system.png" alt="SYSTEM menu" width="551">
 
 ## Install
 

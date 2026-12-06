@@ -2,6 +2,8 @@
 
 A lightweight, lore-driven Qt interface plugin for Audacious. The first theme is **Deep-Sea Station**: the player becomes a hydrophone console on the abyssal research station *Leviathan*.
 
+<img src="docs/images/lore-interface.png" alt="Lore Interface" width="664">
+
 ## Features
 
 - Resizable station shell: 760x340 default, 550x300 minimum.
@@ -12,6 +14,10 @@ A lightweight, lore-driven Qt interface plugin for Audacious. The first theme is
 - Stock Audacious dialogs: Settings, Equalizer, File, Jump to Song, About, Plugins.
 - Neon/abyss palette, system font and icon theme.
 - Safe on ABI changes: the plugin is skipped and Audacious falls back to the stock Qt UI.
+
+## Screenshots
+
+<img src="docs/images/lore-interface-system.png" alt="SYSTEM menu" width="551">
 
 ## Compatibility
 

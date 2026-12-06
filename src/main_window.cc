@@ -375,7 +375,11 @@ MainWindow::MainWindow(QWidget * parent)
     setStyleSheet(theme.styleSheet());
 }
 
-MainWindow::~MainWindow() {}
+MainWindow::~MainWindow()
+{
+    m_bridge.stop();
+    m_bridge.setCallbacks({}, {}, {}, {});
+}
 
 void MainWindow::startLiveUpdates()
 {

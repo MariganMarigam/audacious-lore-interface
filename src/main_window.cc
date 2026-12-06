@@ -578,10 +578,11 @@ void MainWindow::add_dock_item(audqt::DockItem * item)
 {
     auto * w = new LoreDockWidget(this, item);
 
+    const bool eq = !std::strcmp(item->id(), "equalizer") ||
+                    !std::strcmp(item->id(), "eq_presets");
     if (!restoreDockWidget(w))
     {
-        const char * id = item->id();
-        if (!std::strcmp(id, "equalizer") || !std::strcmp(id, "eq_presets"))
+        if (eq)
         {
             w->setFloating(true);
             w->resize(w->sizeHint());
@@ -591,6 +592,7 @@ void MainWindow::add_dock_item(audqt::DockItem * item)
     }
 
     w->show();
+    refreshShellState();
 }
 
 void MainWindow::focus_dock_item(audqt::DockItem * item)
@@ -611,6 +613,18 @@ void MainWindow::remove_dock_item(audqt::DockItem * item)
     auto * w = static_cast<LoreDockWidget *>(item->host_data());
     if (w)
         w->requestDestroy();
+    refreshShellState();
+}
+
+void MainWindow::setEqualizerVisible(bool visible)
+{
+    if (!m_dockHostRegistered)
+        return;
+    if (visible)
+        audqt::equalizer_show();
+    else
+        audqt::equalizer_hide();
+    refreshShellState();
 }
 
 void MainWindow::buildSystemMenu()
@@ -688,6 +702,11 @@ void MainWindow::buildSystemMenu()
         view, this, QStringLiteral("&Watch Log"), "view-list-details",
         QKeySequence(), m_watchDock && !m_watchDock->isHidden(),
         [this](bool on) { setWatchLogVisible(on); });
+    m_eqAction = addToggle(
+        view, this, QStringLiteral("&Equalizer"), "multimedia-volume-control",
+        QKeySequence(QStringLiteral("Ctrl+E")),
+        aud_get_bool("audqt", "equalizer_visible"),
+        [this](bool on) { setEqualizerVisible(on); });
     addCommand(view, this, QStringLiteral("&Visualizations ..."),
                "preferences-system", QKeySequence(),
                [] { audqt::prefswin_show_plugin_page(PluginType::Vis); });
@@ -751,6 +770,12 @@ void MainWindow::refreshShellState()
     {
         const QSignalBlocker blocker(m_watchLogAction);
         m_watchLogAction->setChecked(m_watchDock && !m_watchDock->isHidden());
+    }
+
+    if (m_eqAction)
+    {
+        const QSignalBlocker blocker(m_eqAction);
+        m_eqAction->setChecked(aud_get_bool("audqt", "equalizer_visible"));
     }
 }
 

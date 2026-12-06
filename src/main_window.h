@@ -51,6 +51,7 @@ protected:
 private:
     void updateVisualSizes();
     void setWatchLogVisible(bool visible);
+    void setEqualizerVisible(bool visible);
     void restoreSettings();
     void saveSettings();
     void buildSystemMenu();
@@ -101,6 +102,7 @@ private:
     QAction * m_playPauseAction = nullptr;
     QAction * m_stopAction = nullptr;
     QAction * m_watchLogAction = nullptr;
+    QAction * m_eqAction = nullptr;
     bool m_dockHostRegistered = false;
     bool m_shuttingDown = false;
 };

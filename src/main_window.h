@@ -43,11 +43,11 @@ private:
     void onVolumeChanged(int value);
     void onMuteClicked();
 
+    PlayerBridge m_bridge;   // first data member; value member, never parented
+
     bool m_dragActive = false;
     int m_dragEntry = -1;
     bool m_updatingVolume = false;
-
-    PlayerBridge m_bridge;   // first data member; value member, never parented
 
     QLabel * m_status = nullptr;
     ElidedLabel * m_title = nullptr;

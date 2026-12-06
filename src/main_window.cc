@@ -673,8 +673,10 @@ void MainWindow::setEqualizerVisible(bool visible)
 void MainWindow::setVisualizerVisible(bool visible)
 {
     m_visPreferred = visible;
-    if (m_sonar && isVisible())
+    if (m_sonar)
         m_sonar->setVisualizerEnabled(visible);
+    if (m_porthole)
+        m_porthole->setVisualizerEnabled(visible);
     QSettings s("LoreStation", "LoreInterface");
     s.setValue("view/sonarVisualizer", visible);
     s.sync();
@@ -961,6 +963,8 @@ void MainWindow::startLiveUpdates()
     refreshAlbumArt();
     if (m_sonar)
         m_sonar->setVisualizerEnabled(m_visPreferred);
+    if (m_porthole)
+        m_porthole->setVisualizerEnabled(m_visPreferred);
     refreshShellState();
 }
 
@@ -969,6 +973,8 @@ void MainWindow::stopLiveUpdates()
     m_bridge.stop();
     if (m_sonar)
         m_sonar->setVisualizerEnabled(false);
+    if (m_porthole)
+        m_porthole->setVisualizerEnabled(false);
     refreshShellState();
 }
 
@@ -991,6 +997,9 @@ void MainWindow::refreshState(const TrackSnapshot & snapshot)
     else
         status = QStringLiteral("PLAYING");
     m_status->setText(status);
+
+    if (m_porthole)
+        m_porthole->setPlaying(snapshot.playing && !snapshot.paused);
 
     const bool showPause = snapshot.playing && !snapshot.paused;
     m_playPause->setIcon(makePlayPauseIcon(showPause,

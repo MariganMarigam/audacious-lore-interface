@@ -43,6 +43,8 @@ protected:
 private:
     void updateVisualSizes();
     void setWatchLogVisible(bool visible);
+    void restoreSettings();
+    void saveSettings();
 
     void refreshTrack(const TrackSnapshot & snapshot);
     void refreshState(const TrackSnapshot & snapshot);

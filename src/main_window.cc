@@ -16,6 +16,7 @@
 #include <QEvent>
 #include <QFont>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -24,6 +25,8 @@
 #include <QPolygon>
 #include <QProxyStyle>
 #include <QResizeEvent>
+#include <QScreen>
+#include <QSettings>
 #include <QShowEvent>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -419,12 +422,55 @@ MainWindow::MainWindow(QWidget * parent)
             });
 
     setStyleSheet(theme.styleSheet());
+    restoreSettings();
 }
 
 MainWindow::~MainWindow()
 {
+    saveSettings();
     m_bridge.stop();
     m_bridge.setCallbacks({}, {}, {}, {});
+}
+
+void MainWindow::restoreSettings()
+{
+    QSettings s("LoreStation", "LoreInterface");
+    const QByteArray geo = s.value("main/geometry").toByteArray();
+    if (!geo.isEmpty())
+        restoreGeometry(geo);
+    const QByteArray state = s.value("main/state").toByteArray();
+    if (!state.isEmpty())
+        restoreState(state);
+    // a dock may be restored floating on a monitor that no longer exists
+    if (m_watchDock && m_watchDock->isFloating() &&
+        QGuiApplication::screenAt(m_watchDock->frameGeometry().center()) ==
+            nullptr)
+    {
+        const QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
+        m_watchDock->move(avail.center() - m_watchDock->rect().center());
+    }
+    // multi-monitor sanity for the main window
+    if (QGuiApplication::screenAt(frameGeometry().center()) == nullptr)
+    {
+        const QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
+        resize(std::min(width(), avail.width()), std::min(height(), avail.height()));
+        move(avail.center() - rect().center());
+    }
+    if (m_logButton)
+    {
+        const QSignalBlocker blocker(m_logButton);
+        m_logButton->setChecked(m_watchDock && m_watchDock->isVisible());
+    }
+}
+
+void MainWindow::saveSettings()
+{
+    if (!m_watchDock)
+        return;
+    QSettings s("LoreStation", "LoreInterface");
+    s.setValue("main/geometry", saveGeometry());
+    s.setValue("main/state", saveState());   // dock geometry, visibility, floating flag
+    s.sync();
 }
 
 void MainWindow::setWatchLogVisible(bool visible)
@@ -612,6 +658,7 @@ void MainWindow::onMuteClicked() { m_bridge.toggleMute(); }
 
 void MainWindow::closeEvent(QCloseEvent * event)
 {
+    saveSettings();
     stopLiveUpdates();
     event->accept();
     aud_quit();

@@ -18,7 +18,7 @@ Theme Theme::fromSystem()
     theme.seam = QColor(QStringLiteral("#2A3D47"));
     theme.text = QColor(QStringLiteral("#C7D6DD"));
     theme.hero = QColor(QStringLiteral("#EAF6F7"));
-    theme.muted = QColor(QStringLiteral("#6E8792"));
+    theme.muted = QColor(QStringLiteral("#8AA3AE"));
     theme.accent = QColor(QStringLiteral("#35E0C8"));
     theme.amber = QColor(QStringLiteral("#F2A65A"));
     theme.coral = QColor(QStringLiteral("#E4573D"));
@@ -39,9 +39,8 @@ QWidget { color: @text; }
 QLabel { background: transparent; }
 QLabel#stationMark { color: @brass; font-size: 9pt; font-weight: bold; }
 QLabel#statusLabel { color: @muted; font-size: 9pt; }
-QLabel#trackTitle { color: @hero; font-size: 20pt; font-weight: bold; }
-QLabel#trackArtist { color: @text; font-size: 11pt; }
-QLabel#trackAlbum { color: @muted; font-size: 9pt; }
+QLabel#trackTitle { color: @hero; font-size: 23pt; font-weight: bold; }
+QLabel#trackArtist { color: @text; font-size: 14pt; }
 QLabel#timeLabel { color: @muted; font-size: 9pt; }
 QLabel#deckLabel { color: @muted; font-size: 8pt; }
 QLabel#volumeLabel { color: @muted; font-size: 9pt; }
@@ -88,6 +87,21 @@ QToolButton#logButton { min-width:48px; max-width:48px; min-height:22px; max-hei
 QToolButton#logButton:hover { border-color:@accent; color:@text; }
 QToolButton#logButton:checked { background:@accent; color:#051014; border-color:@accent; }
 QToolButton#logButton:focus { border:2px solid @accent; }
+QToolButton#transportToggle {
+    min-width:32px; max-width:32px; min-height:32px; max-height:32px;
+    border-radius:16px; border:1px solid @seam; background:rgba(255,255,255,10);
+    color:@muted; font-size:7pt; font-weight:bold;
+}
+QToolButton#transportToggle:hover { border-color:@accent; color:@text; }
+QToolButton#transportToggle:checked { background:@accent; color:#051014; border-color:@accent; }
+QToolButton#transportToggle:focus { border:2px solid @accent; }
+QToolButton#logAction {
+    min-height:22px; border-radius:11px; border:1px solid @seam;
+    background:transparent; color:@muted; font-size:8pt; font-weight:bold; padding:0 10px;
+}
+QToolButton#logAction:hover { border-color:@accent; color:@text; }
+QToolButton#logAction:pressed { background:@copperDeep; color:@hero; }
+QToolButton#logAction:focus { border:2px solid @accent; }
 QWidget#watchLog { background:@abyssBottom; border-top:1px solid @seam; }
 QLabel#watchLogTitle { color:@brass; font-size:8pt; font-weight:bold; }
 QLabel#logCount, QLabel#logDuration, QLabel#logFormat, QLabel#logSeparator,

@@ -10,10 +10,14 @@
 #include <QMainWindow>
 #include <QString>
 
+#include <libaudqt/dock.h>
+
 #include "player_bridge.h"
 
+class QAction;
 class QDockWidget;
 class QEvent;
+class QMenu;
 class QLabel;
 class QResizeEvent;
 class QShowEvent;
@@ -25,7 +29,7 @@ class PortholeWidget;
 class SonarWidget;
 class WatchLogWidget;
 
-class MainWindow final : public QMainWindow
+class MainWindow final : public QMainWindow, public audqt::DockHost
 {
 public:
     explicit MainWindow(QWidget * parent = nullptr);
@@ -33,6 +37,10 @@ public:
 
     void startLiveUpdates();
     void stopLiveUpdates();
+
+    void add_dock_item(audqt::DockItem * item) override;
+    void focus_dock_item(audqt::DockItem * item) override;
+    void remove_dock_item(audqt::DockItem * item) override;
 
 protected:
     void closeEvent(QCloseEvent * event) override;
@@ -45,6 +53,8 @@ private:
     void setWatchLogVisible(bool visible);
     void restoreSettings();
     void saveSettings();
+    void buildSystemMenu();
+    void refreshShellState();
 
     void refreshTrack(const TrackSnapshot & snapshot);
     void refreshState(const TrackSnapshot & snapshot);
@@ -85,6 +95,14 @@ private:
     QToolButton * m_logButton = nullptr;
     WatchLogWidget * m_watchLog = nullptr;
     int m_visualSide = 0;
+
+    QToolButton * m_systemButton = nullptr;
+    QMenu * m_systemMenu = nullptr;
+    QAction * m_playPauseAction = nullptr;
+    QAction * m_stopAction = nullptr;
+    QAction * m_watchLogAction = nullptr;
+    bool m_dockHostRegistered = false;
+    bool m_shuttingDown = false;
 };
 
 #endif

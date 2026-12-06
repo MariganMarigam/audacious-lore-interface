@@ -10,6 +10,7 @@
 #include "theme.h"
 #include "watch_log.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDockWidget>
@@ -19,7 +20,9 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QKeySequence>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QPixmap>
 #include <QPolygon>
@@ -36,10 +39,18 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
+#include <cstring>
+#include <functional>
 
 #include <libaudcore/audstrings.h>
+#include <libaudcore/drct.h>
+#include <libaudcore/i18n.h>
+#include <libaudcore/interface.h>
+#include <libaudcore/playlist.h>
+#include <libaudcore/plugins.h>
 #include <libaudcore/runtime.h>
 #include <libaudqt/libaudqt.h>
+#include <libaudqt/menu.h>
 
 class ElidedLabel final : public QLabel
 {
@@ -150,6 +161,92 @@ static QString formatTime(int ms)
     return QString::fromUtf8((const char *) b);
 }
 
+static QAction * addCommand(QMenu * menu, QWidget * owner, const QString & text,
+                            const char * iconName, const QKeySequence & shortcut,
+                            std::function<void()> callback)
+{
+    auto * a = new QAction(owner);
+    a->setText(text);
+    if (iconName)
+        a->setIcon(QIcon::fromTheme(QString::fromLatin1(iconName)));
+    if (!shortcut.isEmpty())
+    {
+        a->setShortcut(shortcut);
+        a->setShortcutContext(Qt::WindowShortcut);
+    }
+    QObject::connect(a, &QAction::triggered, owner,
+                     [callback = std::move(callback)] {
+                         if (callback)
+                             callback();
+                     });
+    owner->addAction(a);
+    menu->addAction(a);
+    return a;
+}
+
+static QAction * addToggle(QMenu * menu, QWidget * owner, const QString & text,
+                           const char * iconName, const QKeySequence & shortcut,
+                           bool checked, std::function<void(bool)> callback)
+{
+    auto * a = new QAction(owner);
+    a->setText(text);
+    if (iconName)
+        a->setIcon(QIcon::fromTheme(QString::fromLatin1(iconName)));
+    if (!shortcut.isEmpty())
+    {
+        a->setShortcut(shortcut);
+        a->setShortcutContext(Qt::WindowShortcut);
+    }
+    a->setCheckable(true);
+    a->setChecked(checked);
+    QObject::connect(a, &QAction::toggled, owner,
+                     [callback = std::move(callback)](bool on) {
+                         if (callback)
+                             callback(on);
+                     });
+    owner->addAction(a);
+    menu->addAction(a);
+    return a;
+}
+
+class LoreDockWidget final : public QDockWidget
+{
+public:
+    LoreDockWidget(QWidget * parent, audqt::DockItem * item)
+        : QDockWidget(parent), m_item(item)
+    {
+        setObjectName(QStringLiteral("loreDock_") +
+                      QString::fromLatin1(item->id()));
+        setWindowTitle(QString::fromUtf8(item->name()));
+        setWindowRole(QStringLiteral("plugin-") +
+                      QString::fromLatin1(item->id()));
+        setWidget(item->widget());
+        setContextMenuPolicy(Qt::PreventContextMenu);
+        item->set_host_data(this);
+    }
+
+    void requestDestroy()
+    {
+        if (m_inClose)
+            deleteLater();
+        else
+            delete this;
+    }
+
+protected:
+    void closeEvent(QCloseEvent * event) override
+    {
+        m_inClose = true;
+        m_item->user_close();
+        m_inClose = false;
+        event->accept();
+    }
+
+private:
+    audqt::DockItem * m_item;
+    bool m_inClose = false;
+};
+
 MainWindow::MainWindow(QWidget * parent)
     : QMainWindow(parent)
 {
@@ -203,7 +300,16 @@ MainWindow::MainWindow(QWidget * parent)
     m_logButton->setAccessibleName(QStringLiteral("Toggle watch log"));
     m_logButton->setToolTip(QStringLiteral("Toggle watch log"));
 
+    m_systemButton = new QToolButton(topBar);
+    m_systemButton->setObjectName(QStringLiteral("systemButton"));
+    m_systemButton->setText(QStringLiteral("SYSTEM"));
+    m_systemButton->setPopupMode(QToolButton::InstantPopup);
+    m_systemButton->setFixedSize(76, 22);
+    m_systemButton->setAccessibleName(QStringLiteral("System menu"));
+    m_systemButton->setToolTip(QStringLiteral("System menu"));
+
     topLayout->addWidget(stationMark);
+    topLayout->addWidget(m_systemButton);
     topLayout->addStretch();
     topLayout->addWidget(m_logButton);
     topLayout->addWidget(m_status);
@@ -422,14 +528,107 @@ MainWindow::MainWindow(QWidget * parent)
             });
 
     setStyleSheet(theme.styleSheet());
+    buildSystemMenu();
+    audqt::register_dock_host(this);
+    m_dockHostRegistered = true;
     restoreSettings();
 }
 
 MainWindow::~MainWindow()
 {
     saveSettings();
+    m_shuttingDown = true;
+    if (m_dockHostRegistered)
+    {
+        audqt::unregister_dock_host();
+        m_dockHostRegistered = false;
+    }
     m_bridge.stop();
     m_bridge.setCallbacks({}, {}, {}, {});
+}
+
+void MainWindow::add_dock_item(audqt::DockItem * item)
+{
+    auto * w = new LoreDockWidget(this, item);
+
+    if (!restoreDockWidget(w))
+    {
+        const char * id = item->id();
+        if (!std::strcmp(id, "equalizer") || !std::strcmp(id, "eq_presets"))
+        {
+            w->setFloating(true);
+            w->resize(w->sizeHint());
+        }
+        else
+            addDockWidget(Qt::RightDockWidgetArea, w);
+    }
+
+    w->show();
+}
+
+void MainWindow::focus_dock_item(audqt::DockItem * item)
+{
+    auto * w = static_cast<LoreDockWidget *>(item->host_data());
+    if (!w)
+        return;
+    w->show();
+    if (w->isFloating())
+    {
+        w->raise();
+        w->activateWindow();
+    }
+}
+
+void MainWindow::remove_dock_item(audqt::DockItem * item)
+{
+    auto * w = static_cast<LoreDockWidget *>(item->host_data());
+    if (w)
+        w->requestDestroy();
+}
+
+void MainWindow::buildSystemMenu()
+{
+    m_systemMenu = new QMenu(this);
+    m_systemMenu->setObjectName(QStringLiteral("systemMenu"));
+
+    QAction * h =
+        m_systemMenu->addAction(QStringLiteral("LEVIATHAN // SYSTEMS"));
+    h->setEnabled(false);
+    h->setObjectName(QStringLiteral("systemMenuHeader"));
+
+    QMenu * file = m_systemMenu->addMenu(QStringLiteral("&File"));
+    addCommand(file, this, QStringLiteral("&Open Files ..."), "document-open",
+               QKeySequence(QStringLiteral("Ctrl+O")),
+               [] { audqt::fileopener_show(audqt::FileMode::Open); });
+    addCommand(file, this, QStringLiteral("Open F&older ..."), "document-open",
+               QKeySequence(QStringLiteral("Ctrl+K")),
+               [] { audqt::fileopener_show(audqt::FileMode::OpenFolder); });
+    addCommand(file, this, QStringLiteral("Open &URL ..."), "folder-remote",
+               QKeySequence(QStringLiteral("Ctrl+L")),
+               [] { audqt::urlopener_show(true); });
+    addCommand(file, this, QStringLiteral("&Add Files ..."), "list-add",
+               QKeySequence(QStringLiteral("Ctrl+Shift+O")),
+               [] { audqt::fileopener_show(audqt::FileMode::Add); });
+    addCommand(file, this, QStringLiteral("Add F&older ..."), "list-add",
+               QKeySequence(QStringLiteral("Ctrl+Shift+K")),
+               [] { audqt::fileopener_show(audqt::FileMode::AddFolder); });
+    addCommand(file, this, QStringLiteral("Add U&RL ..."), "folder-remote",
+               QKeySequence(QStringLiteral("Ctrl+Shift+L")),
+               [] { audqt::urlopener_show(false); });
+    file->addSeparator();
+    addCommand(file, this, QStringLiteral("&Quit"), "application-exit",
+               QKeySequence(QStringLiteral("Ctrl+Q")), [] { aud_quit(); });
+
+    QMenu * help = m_systemMenu->addMenu(QStringLiteral("&Help"));
+    addCommand(help, this, QStringLiteral("&About ..."), nullptr,
+               QKeySequence(), [] { audqt::aboutwindow_show(); });
+    addCommand(help, this, QStringLiteral("&Jump to Song ..."), nullptr,
+               QKeySequence(QStringLiteral("Ctrl+J")),
+               [] { audqt::songwin_show(); });
+    addCommand(help, this, QStringLiteral("&Log Inspector ..."), nullptr,
+               QKeySequence(), [] { audqt::log_inspector_show(); });
+
+    m_systemButton->setMenu(m_systemMenu);
 }
 
 void MainWindow::restoreSettings()
@@ -441,6 +640,9 @@ void MainWindow::restoreSettings()
     const QByteArray state = s.value("main/state").toByteArray();
     if (!state.isEmpty())
         restoreState(state);
+    for (auto * dock : findChildren<QDockWidget *>())
+        if (dock->objectName().startsWith(QStringLiteral("loreDock_")))
+            dock->show();
     // a dock may be restored floating on a monitor that no longer exists
     if (m_watchDock && m_watchDock->isFloating() &&
         QGuiApplication::screenAt(m_watchDock->frameGeometry().center()) ==

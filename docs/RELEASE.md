@@ -63,12 +63,28 @@ The plugin declares `_AUD_PLUGIN_VERSION` (48 for Audacious 4.5.1). Audacious ch
 - ABI unchanged: the existing plugin keeps working.
 - ABI changed: the plugin is skipped. Audacious probes other interface plugins and falls back to the stock Qt UI. No crash, no broken startup.
 
-A new plugin build is required for the new ABI. Release it as `v0.1.1` or `v0.2.0` with `compat.json` naming the new Audacious version and ABI. Users run `scripts/update.sh`.
+A new plugin build is required for the new ABI. Release it as `v0.1.1` or `v0.2.0` with `compat.json` naming the new Audacious version and ABI.
+
+## How update.sh behaves
+
+`scripts/update.sh` does **not** rebuild the plugin. It reads the installed Audacious version, scans recent GitHub releases, and installs the newest `.deb` whose `compat.json` targets the same Audacious series (for example `4.5`).
+
+- Match found: installs that `.deb`.
+- No match: exits with instructions to run `scripts/rebuild.sh`.
+- A mismatched binary would not load; the script refuses that path.
+
+## Local rebuild
+
+`scripts/rebuild.sh` is the path to use immediately after a new Audacious release, before an official plugin build exists.
+
+It requires `audacious-dev`, `build-essential`, `pkg-config`, `qt6-base-dev`, builds `build/loreui.so` against the installed headers, and installs it into the Audacious plugin directory.
+
+If the new Audacious changed an API used by the plugin, the build fails and the source needs a small update. That is expected for a binary plugin.
 
 ## Update levels
 
-1. **Manual, shipped now.** `scripts/update.sh` reads the latest GitHub release, checks the target Audacious version, and installs the matching `.deb`.
-2. **Semi-automatic.** GitHub Actions builds a new `.deb` for each supported Audacious series. `compat.json` and the updater select the right asset.
+1. **Manual, shipped now.** `scripts/update.sh` installs the newest release for the installed Audacious series.
+2. **Local rebuild.** `scripts/rebuild.sh` compiles against the installed Audacious when no release exists.
 3. **Fully automatic, optional later.** Publish a signed apt repository on GitHub Pages:
 
    ```

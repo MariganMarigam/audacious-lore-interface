@@ -2,7 +2,11 @@
 
 A lightweight, lore-driven Qt interface plugin for Audacious. The first theme is **Deep-Sea Station**: the player becomes a hydrophone console on the abyssal research station *Leviathan*.
 
-<img src="docs/images/lore-interface.png" alt="Lore Interface" width="664">
+## Screenshots
+
+| Main window | SYSTEM menu |
+|---|---|
+| <img src="docs/images/lore-interface.png" alt="Lore Interface" width="380"> | <img src="docs/images/lore-interface-system.png" alt="SYSTEM menu" width="380"> |
 
 ## Features
 
@@ -14,10 +18,6 @@ A lightweight, lore-driven Qt interface plugin for Audacious. The first theme is
 - Stock Audacious dialogs: Settings, Equalizer, File, Jump to Song, About, Plugins.
 - Neon/abyss palette, system font and icon theme.
 - Safe on ABI changes: the plugin is skipped and Audacious falls back to the stock Qt UI.
-
-## Screenshots
-
-<img src="docs/images/lore-interface-system.png" alt="SYSTEM menu" width="551">
 
 ## Compatibility
 
@@ -53,9 +53,19 @@ Settings -> Appearance -> Interface -> Lore Interface
 curl -fsSL https://raw.githubusercontent.com/MariganMarigam/audacious-lore-interface/main/scripts/update.sh | sudo bash
 ```
 
-The updater reads the latest release, checks the target Audacious version and ABI, and installs the matching `.deb`.
+The updater finds the newest release built for the **Audacious series installed on your system**. It does not rebuild the plugin. If no release matches your Audacious version yet, it stops with instructions.
 
-If a future Audacious release changes the plugin ABI, the old plugin is skipped and Audacious falls back to the stock Qt UI. Install a new plugin build for the new ABI. See `docs/RELEASE.md`.
+In that case rebuild locally against the installed headers:
+
+```bash
+git clone https://github.com/MariganMarigam/audacious-lore-interface.git
+cd audacious-lore-interface
+./scripts/rebuild.sh
+```
+
+`rebuild.sh` requires `audacious-dev`, `build-essential`, `pkg-config` and `qt6-base-dev`. It compiles `build/loreui.so` and installs it into the Audacious plugin directory.
+
+If an Audacious update changes the plugin ABI, the old plugin is skipped and Audacious falls back to the stock Qt UI. No crash. Use `update.sh` or `rebuild.sh` to get a compatible build.
 
 ## Uninstall
 
@@ -80,7 +90,7 @@ During local development the script can use the extracted 4.5.1 headers under `.
 
 ```
 src/                 plugin sources
-scripts/             build, install, update, uninstall
+scripts/             build, install, update, rebuild, uninstall
 docs/                concept, feasibility, release process
 build/               local build output (gitignored)
 ```
@@ -90,7 +100,8 @@ build/               local build output (gitignored)
 - Plugin versions are semantic. Each release states the supported Audacious version and ABI.
 - The `.deb` has no upper bound on Audacious, so a system update is never blocked.
 - A mismatch is safe: Audacious refuses the plugin and uses the stock Qt UI.
-- New Audacious series require a rebuild; `compat.json` and `update.sh` make that explicit.
+- `update.sh` installs the newest published build for your Audacious series. It does not rebuild.
+- `rebuild.sh` compiles locally for the installed Audacious when no matching release exists.
 - A fully automatic apt repository is a later step; see `docs/RELEASE.md`.
 
 ## License
